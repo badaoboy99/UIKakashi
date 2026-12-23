@@ -183,6 +183,79 @@ def markdown_to_html(md_text: str, img_base: str = "") -> str:
     return "\n".join(out)
 
 
+def _num(v: Any) -> float | None:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def normalize_evaluation(meta: dict[str, Any], slug: str) -> dict[str, Any] | None:
+    """meta.evaluation -> clean structure for the "Đánh giá UI/UX" tab.
+
+    The total is always recomputed from the criteria (single source of truth); a different
+    meta.score is reported as a warning. Returns None when the study has no evaluation yet.
+    """
+    ev = meta.get("evaluation")
+    if not isinstance(ev, dict):
+        return None
+    criteria = []
+    for c in ev.get("criteria") or []:
+        if not isinstance(c, dict):
+            continue
+        score, mx = _num(c.get("score")), _num(c.get("max")) or 2.0
+        if score is None:
+            continue
+        if not 0 <= score <= mx:
+            print(f"Warning [{slug}]: tiêu chí '{c.get('name')}' có điểm {score} ngoài khoảng 0–{mx}")
+            score = min(max(score, 0.0), mx)
+        criteria.append({"name": str(c.get("name", "")), "score": score, "max": mx, "note": str(c.get("note", ""))})
+
+    total = sum(c["score"] for c in criteria)
+    max_total = sum(c["max"] for c in criteria)
+    score10 = round(total / max_total * 10, 1) if max_total else _num(ev.get("score"))
+
+    improvements = []
+    for imp in ev.get("improvements") or []:
+        if isinstance(imp, str):
+            imp = {"action": imp}
+        if not isinstance(imp, dict) or not imp.get("action"):
+            continue
+        improvements.append({
+            "action": str(imp["action"]),
+            "criterion": str(imp.get("criterion", "")),
+            "gain": _num(imp.get("gain")) or 0.0,
+            "priority": str(imp.get("priority", "")),
+        })
+    # Gains cannot lift a criterion above its maximum.
+    room = {c["name"]: c["max"] - c["score"] for c in criteria}
+    for imp in improvements:
+        if imp["criterion"] in room:
+            capped = min(imp["gain"], max(room[imp["criterion"]], 0.0))
+            if capped < imp["gain"]:
+                print(f"Warning [{slug}]: cải thiện '{imp['action'][:40]}' cộng {imp['gain']} nhưng tiêu chí "
+                      f"'{imp['criterion']}' chỉ còn {room[imp['criterion']]} điểm — đã giới hạn")
+            imp["gain"] = capped
+            room[imp["criterion"]] -= capped
+    potential = None
+    if max_total and score10 is not None:
+        gained = sum(i["gain"] for i in improvements)
+        potential = round(min(max_total, total + gained) / max_total * 10, 1)
+
+    declared = _num(str(meta.get("score", "")).split("/")[0]) if meta.get("score") else None
+    if declared is not None and score10 is not None and abs(declared - score10) > 0.05:
+        print(f"Warning [{slug}]: meta.score = {meta.get('score')} khác tổng điểm tiêu chí ({score10}/10) — dùng tổng tiêu chí")
+
+    return {
+        "score": score10,
+        "potential": potential,
+        "criteria": criteria,
+        "strengths": [str(x) for x in ev.get("strengths") or []],
+        "weaknesses": [str(x) for x in ev.get("weaknesses") or []],
+        "improvements": improvements,
+    }
+
+
 def load_studies(library_dir: Path) -> list[dict[str, Any]]:
     """Scan studies/*/meta.json and attach rendered study HTML and tokens."""
     studies_dir = library_dir / "studies"
@@ -237,6 +310,11 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
                 "label": shot.get("label") or Path(rel_file).stem,
             })
 
+        evaluation = normalize_evaluation(meta, slug)
+        score = meta.get("score", "")
+        if evaluation and evaluation["score"] is not None:
+            score = f"{evaluation['score']:g}/10"
+
         records.append({
             "slug": slug,
             "dir": entry.name,
@@ -249,7 +327,8 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
             "style": meta.get("style", ""),
             "density": meta.get("density", ""),
             "capturedAt": meta.get("capturedAt", ""),
-            "score": meta.get("score", ""),
+            "score": score,
+            "evaluation": evaluation,
             "summary": meta.get("summary", ""),
             "palette": meta.get("palette", []),
             "typography": meta.get("typography", {}),
@@ -735,6 +814,50 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     gap: 14px;
   }
   .sticky-card h3 { margin: 0; font-size: 16px; }
+  .eval-head { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+  .eval-score {
+    width: 112px; height: 112px; border-radius: 50%; flex: none;
+    display: grid; place-content: center; text-align: center;
+    background: conic-gradient(var(--accent) calc(var(--pct) * 1%), var(--surface-muted) 0);
+    position: relative;
+  }
+  .eval-score::before { content: ""; position: absolute; inset: 10px; border-radius: 50%; background: var(--surface); }
+  .eval-score > * { position: relative; }
+  .eval-score b { font-size: 30px; line-height: 1; }
+  .eval-score small { font-size: 12px; color: var(--ink-muted); }
+  .eval-verdict { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+  .eval-potential { margin: 0; color: var(--ink-muted); font-size: 14px; }
+  .eval-potential strong { color: var(--accent); }
+  .eval-section-title { font-size: 15px; margin: 24px 0 10px; }
+  .eval-criteria { display: grid; gap: 12px; }
+  .eval-crit-row { display: grid; grid-template-columns: minmax(160px, 240px) 1fr 56px; gap: 12px; align-items: center; font-size: 14px; }
+  .eval-crit-name { font-weight: 600; }
+  .eval-crit-note { grid-column: 1 / -1; margin: -6px 0 0; font-size: 13px; color: var(--ink-muted); }
+  .eval-bar { height: 8px; border-radius: 999px; background: var(--surface-muted); overflow: hidden; }
+  .eval-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+  .eval-crit-score { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .eval-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .eval-box { border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; }
+  .eval-box h3 { margin: 0 0 10px; font-size: 15px; }
+  .eval-box ul { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; line-height: 1.5; }
+  .eval-box li { display: grid; grid-template-columns: 20px 1fr; }
+  .eval-good li::before { content: "✓"; color: #15803d; font-weight: 700; }
+  .eval-bad li::before { content: "✕"; color: #b91c1c; font-weight: 700; }
+  .eval-improve { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; counter-reset: imp; }
+  .eval-improve li {
+    counter-increment: imp; display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: start;
+    border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.5;
+  }
+  .eval-improve li::before {
+    content: counter(imp); width: 24px; height: 24px; border-radius: 50%; display: grid; place-content: center;
+    background: var(--surface-muted); font-size: 12px; font-weight: 700;
+  }
+  .eval-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .eval-chip { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-muted); color: var(--ink-muted); }
+  .eval-chip.prio-cao { background: #fee2e2; color: #991b1b; }
+  .eval-chip.prio-trung-binh { background: #fef3c7; color: #92400e; }
+  .eval-chip.prio-thap { background: #dcfce7; color: #166534; }
+  .eval-gain { font-weight: 700; color: var(--accent); white-space: nowrap; }
   .sticky-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink-muted); display: grid; gap: 6px; }
   .prose h1, .prose h2, .prose h3 { margin-top: 1.25em; margin-bottom: 0.5em; line-height: 1.3; }
   .prose h1:first-child { margin-top: 0; font-size: 24px; }
@@ -802,6 +925,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   @media (max-width: 900px) {
     .study-layout { grid-template-columns: 1fr; }
     .sticky-card { position: static; }
+    .eval-cols { grid-template-columns: 1fr; }
+    .eval-crit-row { grid-template-columns: 1fr 56px; }
+    .eval-crit-row .eval-bar { grid-column: 1 / -1; grid-row: 2; }
   }
   @media (max-width: 640px) {
     .container { padding: 0 16px; }
@@ -916,6 +1042,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="segmented-wrap">
       <div class="segmented" role="tablist">
         <button class="tab-btn active" data-tab="study" type="button">Phân tích UI/UX &amp; BA</button>
+        <button class="tab-btn" data-tab="evaluation" type="button">Đánh giá UI/UX</button>
         <button class="tab-btn" data-tab="tokens" type="button">Design Tokens &amp; CSS</button>
         <button class="tab-btn" data-tab="shots" type="button">Thư viện ảnh (Bento)</button>
       </div>
@@ -1219,6 +1346,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       });
       return;
     }
+    if (activeTab === 'evaluation') {
+      mBody.innerHTML = renderEvaluation(activeStudy.evaluation);
+      return;
+    }
     if (activeTab === 'shots') {
       const shots = activeStudy.screenshots || [];
       if (!shots.length) {
@@ -1263,6 +1394,64 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         setTimeout(() => { copyBtn.textContent = 'Copy CSS'; }, 1500);
       });
     }
+  }
+
+  function verdictFor(score) {
+    if (score >= 9) return 'Xuất sắc';
+    if (score >= 7.5) return 'Tốt';
+    if (score >= 6) return 'Khá';
+    if (score >= 4) return 'Trung bình';
+    return 'Yếu';
+  }
+  const fmt = (n) => (Math.round(n * 10) / 10).toLocaleString('vi-VN');
+  const slugify = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+  function renderEvaluation(ev) {
+    if (!ev) {
+      return '<div class="empty-state">Study này chưa có mục đánh giá. Chạy lại skill <code>ui-ux-library</code> để chấm điểm theo 5 tiêu chí (trường <code>evaluation</code> trong meta.json).</div>';
+    }
+    const score = ev.score ?? 0;
+    const head = `
+      <div class="eval-head">
+        <div class="eval-score" style="--pct:${Math.max(0, Math.min(100, score * 10))}" role="img" aria-label="Điểm ${fmt(score)} trên 10">
+          <b>${fmt(score)}</b><small>/ 10</small>
+        </div>
+        <div>
+          <p class="eval-verdict">${verdictFor(score)}</p>
+          ${ev.potential != null && ev.potential > score
+            ? `<p class="eval-potential">Có thể đạt <strong>${fmt(ev.potential)}/10</strong> nếu áp dụng ${ev.improvements.length} cải thiện bên dưới.</p>`
+            : ''}
+        </div>
+      </div>`;
+    const criteria = (ev.criteria || []).map((c) => `
+      <div class="eval-crit-row">
+        <span class="eval-crit-name">${escapeHtml(c.name)}</span>
+        <div class="eval-bar"><span style="width:${c.max ? (c.score / c.max) * 100 : 0}%"></span></div>
+        <span class="eval-crit-score">${fmt(c.score)}/${fmt(c.max)}</span>
+        ${c.note ? `<p class="eval-crit-note">${escapeHtml(c.note)}</p>` : ''}
+      </div>`).join('');
+    const list = (items, empty) => items.length ? items.map((x) => `<li><span>${escapeHtml(x)}</span></li>`).join('') : `<li><span>${empty}</span></li>`;
+    const improvements = (ev.improvements || []).map((i) => `
+      <li>
+        <div>
+          ${escapeHtml(i.action)}
+          <div class="eval-meta">
+            ${i.priority ? `<span class="eval-chip prio-${escapeAttr(slugify(i.priority))}">Ưu tiên: ${escapeHtml(i.priority)}</span>` : ''}
+            ${i.criterion ? `<span class="eval-chip">${escapeHtml(i.criterion)}</span>` : ''}
+          </div>
+        </div>
+        ${i.gain ? `<span class="eval-gain">+${fmt(i.gain)} điểm</span>` : '<span></span>'}
+      </li>`).join('');
+    return `
+      ${head}
+      ${criteria ? `<h3 class="eval-section-title">Điểm theo tiêu chí</h3><div class="eval-criteria">${criteria}</div>` : ''}
+      <div class="eval-cols" style="margin-top:24px">
+        <div class="eval-box eval-good"><h3>Điểm mạnh</h3><ul>${list(ev.strengths || [], 'Chưa ghi nhận.')}</ul></div>
+        <div class="eval-box eval-bad"><h3>Điểm yếu</h3><ul>${list(ev.weaknesses || [], 'Chưa ghi nhận.')}</ul></div>
+      </div>
+      <h3 class="eval-section-title">Cần cải thiện để tăng điểm</h3>
+      ${improvements ? `<ol class="eval-improve">${improvements}</ol>` : '<p style="color:var(--ink-muted)">Chưa có đề xuất.</p>'}
+    `;
   }
 
   function escapeHtml(v) {

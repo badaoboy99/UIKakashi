@@ -84,7 +84,7 @@ Script báo tỉ lệ tương phản ở bách phân vị 10 (vùng nền tệ n
    - `accent` = màu nền của `primaryButton` (nút có màu thương hiệu được ưu tiên hơn nút xám; lấy cả màu ở lớp con hoặc gradient), `on-accent` = màu chữ/icon hiển thị trên nút đó. Các màu phổ biến còn lại thành `extra-1…6`, không gán vai trò.
    - **Đối chiếu bảng vai trò in ra với ảnh chụp.** Sai thì chạy lại với `--role accent=#HEX` hoặc `--role surface=none`. Không sửa tay `tokens.css` / `tokens.json`.
 2. **`study.md`** (và tùy chọn `pages/*.md`): viết đủ 10 mục theo [references/study-template.md](references/study-template.md). Số liệu trong study lấy từ `tokens.css` / `tokens.json` vừa sinh. Đưa mọi cặp trong `contrastFailures` và kết quả FAIL của Bước 3b vào mục 8. Có thể chèn ảnh bằng `![nhãn](screenshots/ten-anh.png)`.
-3. **`meta.json`**: bổ sung các trường mô tả (title, url, category, tags, mode, style, density, score, summary, screenshots, highlights). Giữ nguyên `palette`, `typography`, `contrastSummary` do script ghi. `slug` phải trùng tên thư mục. Ví dụ đầy đủ:
+3. **`meta.json`**: bổ sung các trường mô tả (title, url, category, tags, mode, style, density, summary, screenshots, highlights) và **`evaluation`** (chấm điểm, điểm mạnh, điểm yếu, cải thiện — xem bên dưới). Giữ nguyên `palette`, `typography`, `contrastSummary` do script ghi. `slug` phải trùng tên thư mục. Ví dụ đầy đủ:
 
 ```json
 {
@@ -98,7 +98,7 @@ Script báo tỉ lệ tương phản ở bách phân vị 10 (vùng nền tệ n
   "style": "Minimalism + Soft Card-First",
   "density": "Standard-Spacious",
   "capturedAt": "2026-12-23",
-  "score": "9.2/10",
+  "score": "8.5/10",
   "summary": "Tóm tắt 1-2 câu ngắn gọn giá trị UI/UX cốt lõi nhất.",
   "palette": ["#FF385C", "#DA1249", "#222222", "#6C6C6C", "#FFFFFF", "#F7F7F7", "#DDDDDD"],
   "typography": {
@@ -112,11 +112,39 @@ Script báo tỉ lệ tương phản ở bách phân vị 10 (vùng nền tệ n
   "highlights": [
     "Điểm học hỏi 1",
     "Điểm học hỏi 2"
-  ]
+  ],
+  "evaluation": {
+    "criteria": [
+      { "name": "Phân cấp thị giác & IA", "score": 2, "max": 2, "note": "Thanh tìm kiếm pill là điểm nhìn đầu tiên; CTA hồng duy nhất trên màn hình." },
+      { "name": "Popup/Picker & Business Rules", "score": 2, "max": 2, "note": "Date picker khóa ngày quá khứ; stepper khách có min/max kèm giải thích." },
+      { "name": "Tính nhất quán token", "score": 1.5, "max": 2, "note": "Scale khoảng cách 8/16/24 gọn, nhưng có 4 mức xám chữ gần nhau." },
+      { "name": "Accessibility", "score": 1, "max": 2, "note": "3 cặp trong contrastFailures (#6C6C6C trên #F7F7F7 = 4.2:1)." },
+      { "name": "Mobile 375px", "score": 2, "max": 2, "note": "Không tràn ngang; bottom bar 64px, touch target ≥ 44px." }
+    ],
+    "strengths": [
+      "Search-first: một ô tìm kiếm 3 bước (Địa điểm → Thời gian → Khách) gom toàn bộ luồng chính.",
+      "Business rule hiển thị ngay trong picker, không đợi submit mới báo lỗi."
+    ],
+    "weaknesses": [
+      "Chữ phụ #6C6C6C trên nền #F7F7F7 chỉ đạt 4.2:1 (cần 4.5:1).",
+      "Nút mũi tên carousel 28×28px nhỏ hơn touch target 44px."
+    ],
+    "improvements": [
+      { "action": "Đổi chữ phụ trên nền #F7F7F7 sang #5E5E5E (≥ 4.5:1).", "criterion": "Accessibility", "gain": 0.5, "priority": "Cao" },
+      { "action": "Tăng vùng bấm nút carousel lên 44×44px (giữ icon 28px).", "criterion": "Accessibility", "gain": 0.5, "priority": "Trung bình" },
+      { "action": "Gộp 4 mức xám chữ thành 2 token text/muted.", "criterion": "Tính nhất quán token", "gain": 0.5, "priority": "Thấp" }
+    ]
+  }
 }
 ```
 
-**Thang chấm `score` (10 điểm, cộng 5 tiêu chí × 2 điểm, ghi chi tiết ở cuối mục 8 của `study.md`):**
+**Đánh giá UI/UX (`evaluation`, bắt buộc) — hiện ở tab "Đánh giá UI/UX" khi xem chi tiết trong gallery.** Chấm 5 tiêu chí theo bảng dưới, mỗi tiêu chí 0–2 điểm (cho phép bước 0.5). Tổng 10 điểm do `build_library.py` tự cộng từ `criteria` — `score` ở trên chỉ để tham khảo, lệch thì script cảnh báo và dùng tổng tiêu chí.
+- `criteria[].name`: dùng đúng tên tiêu chí trong bảng; `note`: lý do chấm, dẫn số liệu/ảnh cụ thể.
+- `strengths` / `weaknesses`: 2–5 ý mỗi loại, mỗi ý phải có bằng chứng (giá trị đo, cặp màu, kích thước, màn hình nào) — không viết chung chung kiểu "giao diện đẹp".
+- `improvements`: việc cụ thể làm được để tăng điểm. Mỗi việc ghi `criterion` (tiêu chí được cộng), `gain` (số điểm tăng thêm; tổng `gain` của một tiêu chí không vượt quá phần còn thiếu đến 2 điểm) và `priority` (`Cao` / `Trung bình` / `Thấp`). Mọi tiêu chí dưới 2 điểm phải có ít nhất một cải thiện. Gallery hiển thị "Có thể đạt X/10" từ tổng `gain`.
+- Ghi cùng nội dung vào mục 8 của `study.md` (bảng điểm + điểm mạnh/yếu + cải thiện).
+
+**Thang chấm (10 điểm = 5 tiêu chí × 2 điểm):**
 
 | Tiêu chí | 2 điểm | 1 điểm | 0 điểm |
 |---|---|---|---|
@@ -138,4 +166,4 @@ python3 "<SKILL_DIR>/scripts/build_library.py" --library ~/Documents/UI-UX-Libra
 ```
 
 ### Bước 6: Báo cáo cho người dùng
-Trả về link trực tiếp tới `study.md`, `tokens.css`, và `index.html`, kèm tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns) và nói rõ những vai trò màu đã chỉnh tay bằng `--role` (nếu có).
+Trả về link trực tiếp tới `study.md`, `tokens.css`, và `index.html`, kèm điểm đánh giá (x/10, có thể đạt y/10), tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns) và nói rõ những vai trò màu đã chỉnh tay bằng `--role` (nếu có).

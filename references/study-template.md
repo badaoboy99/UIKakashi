@@ -78,9 +78,24 @@
 
 ---
 
-## 8. Đánh giá Heuristic (Nielsen/Krug) & Accessibility (WCAG 2.1 AA)
-- **Điểm mạnh (Usability & A11y):** [Skip link, `aria-label` động, `aria-live`, keyboard nav, contrast ratio]
-- **Hạn chế / Ma sát phát hiện được:** [Contrast trên ảnh sáng, vùng chạm nhỏ ở mobile, thiếu thông báo rõ...]
+## 8. Đánh giá UI/UX & chấm điểm (Heuristic Nielsen/Krug + WCAG 2.1 AA)
+> Cùng nội dung với `evaluation` trong `meta.json` (tab "Đánh giá UI/UX" của gallery). Mỗi ý phải có bằng chứng đo/quan sát.
+
+**Tổng điểm: [x]/10 · Có thể đạt: [y]/10 sau khi cải thiện**
+
+| Tiêu chí | Điểm | Lý do (bằng chứng) |
+|---|---|---|
+| Phân cấp thị giác & IA | [0–2] | [...] |
+| Popup/Picker & Business Rules | [0–2] | [...] |
+| Tính nhất quán token | [0–2] | [...] |
+| Accessibility | [0–2] | [Cặp trong `contrastFailures`, kết quả chữ trên ảnh, focus ring, aria-label] |
+| Mobile 375px | [0–2] | [...] |
+
+- **Điểm mạnh:** [2–5 ý, vd. skip link, `aria-live`, keyboard nav, contrast 15.9:1 cho chữ chính]
+- **Điểm yếu:** [2–5 ý, vd. contrast trên ảnh sáng, vùng chạm nhỏ ở mobile, thiếu thông báo rõ]
+- **Cần cải thiện để tăng điểm:**
+  1. [Việc cụ thể] — tiêu chí [tên], +[điểm], ưu tiên [Cao/Trung bình/Thấp]
+  2. [...]
 
 ---
 
