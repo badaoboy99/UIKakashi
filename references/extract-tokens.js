@@ -3,14 +3,41 @@
  * Run on an open page via chrome-devtools evaluate_script (or --sourcePath).
  */
 () => {
+  // Computed colors are not always rgb(): Chrome keeps oklch(), lab(), color(display-p3 ...)
+  // as authored (e.g. Tailwind v4). Those are converted to sRGB through a 1x1 canvas.
+  const canvasCtx = (() => {
+    const c = document.createElement('canvas');
+    c.width = 1;
+    c.height = 1;
+    return c.getContext('2d', { willReadFrequently: true });
+  })();
+  const colorCache = new Map();
+
   const parseRgb = (color) => {
-    if (!color || color === 'transparent' || color === 'rgba(0, 0, 0, 0)') return null;
-    const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
-    if (!m) return null;
-    const a = m[4] !== undefined ? parseFloat(m[4]) : 1;
-    if (a === 0) return null;
-    return { r: parseInt(m[1], 10), g: parseInt(m[2], 10), b: parseInt(m[3], 10), a };
+    if (!color || color === 'transparent') return null;
+    if (colorCache.has(color)) return colorCache.get(color);
+    let rgb = null;
+    const m = color.match(/^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/);
+    if (m) {
+      rgb = {
+        r: Math.round(parseFloat(m[1])),
+        g: Math.round(parseFloat(m[2])),
+        b: Math.round(parseFloat(m[3])),
+        a: m[4] !== undefined ? parseFloat(m[4]) : 1,
+      };
+    } else if (canvasCtx && CSS.supports('color', color)) {
+      canvasCtx.clearRect(0, 0, 1, 1);
+      canvasCtx.fillStyle = color;
+      canvasCtx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = canvasCtx.getImageData(0, 0, 1, 1).data;
+      rgb = { r, g, b, a: Math.round((a / 255) * 100) / 100 };
+    }
+    if (rgb && rgb.a === 0) rgb = null;
+    colorCache.set(color, rgb);
+    return rgb;
   };
+
+  const isRgbSyntax = (color) => /^rgba?\(/.test(color || '');
 
   const toHex = (color) => {
     const rgb = parseRgb(color);
@@ -19,7 +46,10 @@
       return color;
     }
     const hex = '#' + [rgb.r, rgb.g, rgb.b].map((x) => x.toString(16).padStart(2, '0')).join('').toUpperCase();
-    return rgb.a < 1 ? `${hex} (a=${rgb.a})` : hex;
+    const alpha = rgb.a < 1 ? ` (a=${rgb.a})` : '';
+    // Keep the authored value next to the sRGB hex so tokens.css can reuse oklch()/lab() as-is.
+    const source = isRgbSyntax(color) ? '' : ` [${color}]`;
+    return `${hex}${alpha}${source}`;
   };
 
   const relLuminance = ({ r, g, b }) => {
@@ -31,9 +61,12 @@
   };
 
   const contrastRatio = (fgColor, bgColor) => {
-    const fg = parseRgb(fgColor);
+    const rawFg = parseRgb(fgColor);
     const bg = parseRgb(bgColor);
-    if (!fg || !bg) return null;
+    if (!rawFg || !bg) return null;
+    // Semi-transparent text is seen blended over its background.
+    const blend = (c) => Math.round(rawFg[c] * rawFg.a + bg[c] * (1 - rawFg.a));
+    const fg = rawFg.a < 1 ? { r: blend('r'), g: blend('g'), b: blend('b') } : rawFg;
     const l1 = relLuminance(fg);
     const l2 = relLuminance(bg);
     const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
@@ -60,14 +93,27 @@
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([value, count]) => ({ value, count }));
   };
 
-  const visibleEls = Array.from(document.querySelectorAll('*')).filter((el) => {
+  const isVisible = (el) => {
     const r = el.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) return false;
     const cs = getComputedStyle(el);
     return cs.display !== 'none' && cs.visibility !== 'hidden';
-  });
+  };
+  const visibleEls = Array.from(document.querySelectorAll('*')).filter(isVisible);
 
-  const sample = visibleEls.slice(0, 600);
+  // Sample evenly across the whole page (not just the first N nodes, which are mostly header/nav).
+  const MAX_SAMPLE = 1500;
+  const step = Math.max(1, Math.ceil(visibleEls.length / MAX_SAMPLE));
+  const sample = visibleEls.filter((_, i) => i % step === 0);
+
+  // WCAG 2.x "large text": >= 24px, or >= 18.66px (14pt) when bold (>= 700).
+  const isLargeText = (cs) => {
+    const size = parseFloat(cs.fontSize);
+    return size >= 24 || (size >= 18.66 && parseInt(cs.fontWeight, 10) >= 700);
+  };
+  const hasOwnText = (el) =>
+    Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim());
+  const contrastFailures = [];
   const bgColors = [];
   const textColors = [];
   const borderColors = [];
@@ -94,17 +140,45 @@
     if (cs.transitionDuration && cs.transitionDuration !== '0s') {
       transitions.push(`${cs.transitionProperty}: ${cs.transitionDuration} ${cs.transitionTimingFunction}`);
     }
-    if (el.childElementCount === 0 && (el.innerText || '').trim()) {
+    if (hasOwnText(el)) {
       const bg = effectiveBg(el);
       const ratio = contrastRatio(cs.color, bg);
       if (ratio) {
-        contrastPairs.push(`${toHex(cs.color)} on ${toHex(bg)} => ${ratio}:1 (${ratio >= 4.5 ? 'AA' : ratio >= 3 ? 'AA-Large' : 'LOW'})`);
+        const large = isLargeText(cs);
+        const required = large ? 3 : 4.5;
+        const verdict = ratio >= required ? 'PASS AA' : `FAIL AA (cần ${required}:1)`;
+        const pair = `${toHex(cs.color)} on ${toHex(bg)} => ${ratio}:1 · ${large ? 'large' : 'normal'} text · ${verdict}`;
+        contrastPairs.push(pair);
+        if (ratio < required) contrastFailures.push(pair);
       }
     }
   }
 
-  const pickStyle = (selector) => {
-    const el = document.querySelector(selector);
+  const firstVisible = (selector) => Array.from(document.querySelectorAll(selector)).find(isVisible) || null;
+
+  // Primary CTA = a visible, filled button (solid bg differing from its surroundings, or a gradient),
+  // preferring ones inside <main>, then the largest. The first <button> in the DOM is usually a menu icon.
+  const findPrimaryButton = () => {
+    const candidates = Array.from(
+      document.querySelectorAll('button, a[role="button"], [role="button"], input[type="submit"], input[type="button"]'),
+    )
+      .filter(isVisible)
+      .map((el) => {
+        const cs = getComputedStyle(el);
+        const bg = parseRgb(cs.backgroundColor);
+        const around = el.parentElement ? toHex(effectiveBg(el.parentElement)) : null;
+        const filled =
+          (bg && bg.a >= 0.85 && toHex(cs.backgroundColor) !== around) || cs.backgroundImage.includes('gradient');
+        const r = el.getBoundingClientRect();
+        return { el, filled, area: r.width * r.height, inMain: el.closest('main, [role="main"]') ? 1 : 0 };
+      })
+      .filter((c) => c.filled && c.area >= 600);
+    candidates.sort((a, b) => b.inMain - a.inMain || b.area - a.area);
+    return candidates.length ? candidates[0].el : null;
+  };
+
+  const pickStyle = (target) => {
+    const el = typeof target === 'string' ? firstVisible(target) : target;
     if (!el) return null;
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
@@ -168,12 +242,16 @@
         devicePixelRatio: window.devicePixelRatio,
       },
       capturedAt: new Date().toISOString(),
+      visibleElements: visibleEls.length,
+      sampledElements: sample.length,
     },
     palette: {
       backgrounds: countMap(bgColors).slice(0, 14),
       textColors: countMap(textColors).slice(0, 12),
       borderColors: countMap(borderColors).slice(0, 10),
       contrastAudit: countMap(contrastPairs).slice(0, 12),
+      // Failing pairs listed separately so rare-but-real failures are not cut off by the top-12 above.
+      contrastFailures: countMap(contrastFailures).slice(0, 12),
     },
     typography: {
       fontFamilies: countMap(fonts).slice(0, 5),
@@ -201,8 +279,10 @@
       header: pickStyle('header, [role="banner"]'),
       main: pickStyle('main'),
       h1: pickStyle('h1'),
-      primaryButton: pickStyle('button[type="submit"], main button, header button'),
-      firstInput: pickStyle('input[type="text"], input[type="search"], input:not([type="hidden"])'),
+      primaryButton: pickStyle(findPrimaryButton()),
+      firstInput: pickStyle(
+        'input[type="search"], input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input:not([type]), textarea, select',
+      ),
     },
     navigationSample: navItems,
   };

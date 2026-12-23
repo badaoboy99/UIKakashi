@@ -14,6 +14,18 @@ Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker,
     └── build_library.py           # Script Python thuần sinh gallery index.html offline
 ```
 
+## Cài đặt vào Claude Code
+
+### Linux / macOS
+```bash
+git clone https://github.com/badaoboy99/UIKakashi.git ~/.claude/skills/ui-ux-library
+```
+
+### Windows (PowerShell)
+```powershell
+git clone https://github.com/badaoboy99/UIKakashi.git "$env:USERPROFILE\.claude\skills\ui-ux-library"
+```
+
 ## Cài đặt vào Antigravity
 
 ### Linux / macOS

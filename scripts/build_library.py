@@ -194,12 +194,13 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
             if not rel_file:
                 continue
             screenshots.append({
-                "src": f"studies/{slug}/{rel_file.lstrip('/')}",
+                "src": f"studies/{entry.name}/{rel_file.lstrip('/')}",
                 "label": shot.get("label") or Path(rel_file).stem,
             })
 
         records.append({
             "slug": slug,
+            "dir": entry.name,
             "title": meta.get("title", slug),
             "url": meta.get("url", ""),
             "domain": meta.get("domain", ""),
@@ -1026,11 +1027,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       card.className = 'card';
       const firstShot = (s.screenshots || [])[0];
       const thumbHtml = firstShot
-        ? `<img src="${firstShot.src}" alt="${escapeAttr(s.title)}">`
+        ? `<img src="${escapeAttr(firstShot.src)}" alt="${escapeAttr(s.title)}">`
         : `<div class="thumb-empty">Chưa có ảnh chụp</div>`;
       const isPinned = pinnedSlugs.has(s.slug);
       const badgeHtml = s.category ? `<span class="badge-guest">${escapeHtml(s.category)}</span>` : '';
-      const swatchHtml = (s.palette || []).slice(0, 5).map((c) => `<span class="swatch-dot" title="${escapeAttr(c)}" style="background:${escapeAttr(c.split(' ')[0])}"></span>`).join('');
+      const swatchHtml = (s.palette || []).slice(0, 5).map((c) => `<span class="swatch-dot" title="${escapeAttr(c)}" style="background:${safeColor(c)}"></span>`).join('');
       const scoreHtml = s.score ? `<span class="card-score">★ ${escapeHtml(s.score.replace('/10', ''))}</span>` : '';
 
       card.innerHTML = `
@@ -1081,7 +1082,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   }
 
   function buildPromptAntigravity(study) {
-    const baseDir = libraryRoot ? `${libraryRoot}/studies/${study.slug}` : `studies/${study.slug}`;
+    const studyDir = study.dir || study.slug;
+    const baseDir = libraryRoot ? `${libraryRoot}/studies/${studyDir}` : `studies/${studyDir}`;
     return [
       `Thiết kế và triển khai giao diện [MÔ TẢ MÀN HÌNH / TÍNH NĂNG CỦA TÔI] dựa theo chuẩn UI/UX của "${study.title}" trong thư viện cá nhân:`,
       `- Đọc hướng dẫn phân tích chi tiết tại: ${baseDir}/study.md`,
@@ -1131,7 +1133,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       const hlHtml = (activeStudy.highlights || []).map((h) => `<li>${escapeHtml(h)}</li>`).join('');
       const colorSwatches = (activeStudy.palette || []).map((c) => {
         const clean = c.split(' ')[0];
-        return `<button type="button" title="Copy ${escapeAttr(clean)}" onclick="navigator.clipboard?.writeText('${escapeAttr(clean)}')" style="width:24px;height:24px;border-radius:50%;border:1px solid var(--border);background:${escapeAttr(clean)};cursor:pointer"></button>`;
+        return `<button type="button" title="Copy ${escapeAttr(clean)}" data-copy-color="${escapeAttr(clean)}" style="width:24px;height:24px;border-radius:50%;border:1px solid var(--border);background:${safeColor(clean)};cursor:pointer"></button>`;
       }).join('');
       mBody.innerHTML = `
         <div class="study-layout">
@@ -1184,7 +1186,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       }
       mBody.innerHTML = `<div class="bento-shots">${shots.map((sh, idx) => `
         <figure class="shot-card ${idx === 0 ? 'hero-shot' : ''}">
-          <img src="${sh.src}" alt="${escapeAttr(sh.label)}">
+          <img src="${escapeAttr(sh.src)}" alt="${escapeAttr(sh.label)}">
           <figcaption class="shot-cap">${escapeHtml(sh.label)}</figcaption>
         </figure>`).join('')}</div>`;
       return;
@@ -1195,8 +1197,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     const tokensCss = activeStudy.tokensCss || '';
     const swatches = palette.map((c) => {
       const clean = c.split(' ')[0];
-      return `<div class="token-chip" onclick="navigator.clipboard?.writeText('${escapeAttr(clean)}')" title="Bấm để copy mã màu">
-        <div class="token-chip-color" style="background:${escapeAttr(clean)}"></div>
+      return `<div class="token-chip" data-copy-color="${escapeAttr(clean)}" title="Bấm để copy mã màu">
+        <div class="token-chip-color" style="background:${safeColor(clean)}"></div>
         <div class="token-chip-meta">${escapeHtml(c)}</div>
       </div>`;
     }).join('');
@@ -1226,6 +1228,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     return String(v ?? '').replace(/[&<>"']/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
   }
   function escapeAttr(v) { return escapeHtml(v); }
+  // Only real CSS colors may reach a style attribute; anything else renders as transparent.
+  function safeColor(v) {
+    const c = String(v ?? '').split(' ')[0];
+    return window.CSS && CSS.supports('color', c) ? escapeAttr(c) : 'transparent';
+  }
+
+  // Copy palette colors via delegation instead of inline onclick (no data inside JS strings).
+  mBody.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-copy-color]');
+    if (el) navigator.clipboard?.writeText(el.dataset.copyColor);
+  });
 
   document.querySelectorAll('.tab-btn').forEach((b) => {
     b.addEventListener('click', () => { activeTab = b.dataset.tab; updateTabs(); renderModalBody(); });
@@ -1251,14 +1264,20 @@ def ensure_gitignore(library_dir: Path) -> None:
         gi.write_text(".DS_Store\nThumbs.db\n__pycache__/\n*.pyc\n", encoding="utf-8")
 
 
+def json_for_script(data: Any) -> str:
+    """Serialize JSON for an inline <script> block: escaping every '<' means no
+    '</script' (any case) or '<!--' in scraped text can end the block early."""
+    return json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
+
+
 def build(library_dir: Path) -> Path:
     library_dir.mkdir(parents=True, exist_ok=True)
     (library_dir / "studies").mkdir(exist_ok=True)
     ensure_gitignore(library_dir)
 
     studies = load_studies(library_dir)
-    payload = json.dumps(studies, ensure_ascii=False).replace("</script", "<\\/script")
-    lib_meta = json.dumps({"libraryRoot": str(library_dir)}, ensure_ascii=False).replace("</script", "<\\/script")
+    payload = json_for_script(studies)
+    lib_meta = json_for_script({"libraryRoot": str(library_dir)})
     output_html = HTML_TEMPLATE.replace("__DATA_JSON__", payload).replace("__META_JSON__", lib_meta)
     out_path = library_dir / "index.html"
     out_path.write_text(output_html, encoding="utf-8")
