@@ -1,18 +1,27 @@
 # UIKakashi (`ui-ux-library`)
 
-Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker, Responsive Mobile (375px), Design Tokens (W3C DTCG + `tokens.css`), Contrast Audit (WCAG AA) và Component Specs** từ bất kỳ website nào (công khai hoặc web nội bộ trên Chrome/Edge), lưu thành thư viện cá nhân và tự động dựng trang gallery `index.html` offline lấy cảm hứng từ Airbnb.
+Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker, Responsive Mobile (375px), Design Tokens (W3C DTCG + `tokens.css`), Contrast Audit (WCAG AA) và Component Specs** từ bất kỳ website nào (công khai hoặc web nội bộ trên Chrome/Edge), lưu thành thư viện cá nhân và tự động dựng trang gallery `index.html` offline.
 
 ## Cấu trúc Skill
 
 ```text
 .
-├── SKILL.md                       # Hướng dẫn & quy trình 6 bước cho agent
+├── SKILL.md                        # Quy trình cho agent
 ├── references/
-│   ├── extract-tokens.js          # Script đo DOM/CSS, WCAG contrast, spacing, motion, icons
-│   └── study-template.md          # Mẫu tài liệu phân tích 10 mục chuẩn UI/UX & BA
-└── scripts/
-    └── build_library.py           # Script Python thuần sinh gallery index.html offline
+│   ├── extract-tokens.js           # Đo DOM/CSS: màu (cả oklch/lab), WCAG contrast, spacing, motion, icon, component
+│   ├── visual-check.js             # Ẩn chữ nằm trên ảnh/gradient để chụp nền phía sau
+│   ├── mask-sensitive.js           # Che email/SĐT/CCCD/số thẻ/số tiền trên màn hình trước khi chụp (web nội bộ)
+│   └── study-template.md           # Mẫu tài liệu phân tích 10 mục UI/UX & BA
+├── scripts/
+│   ├── build_tokens.py             # Sinh tokens.json (DTCG) + tokens.css + palette trong meta.json từ số đo
+│   ├── contrast_on_image.py        # Đo tương phản chữ trên ảnh từ ảnh chụp PNG
+│   ├── check_sensitive.py          # Quét study tìm dữ liệu cá nhân/bí mật trước khi lưu
+│   └── build_library.py            # Sinh gallery index.html offline
+└── evals/
+    └── trigger-evals.json          # 20 câu lệnh kiểm tra skill có được gọi đúng lúc (định dạng skill-creator)
 ```
+
+Tất cả script Python chỉ dùng thư viện chuẩn (Python 3.9+), không cần cài thêm gì.
 
 ## Cài đặt vào Claude Code
 

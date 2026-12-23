@@ -1,0 +1,23 @@
+[
+  {"query": "Trích xuất design tokens của https://www.airbnb.com.vn rồi lưu vào thư viện UI/UX của tôi", "should_trigger": true},
+  {"query": "phân tích ui ux trang linear.app giúp mình, mình muốn học cách họ làm bộ lọc với popup", "should_trigger": true},
+  {"query": "Tab CMS nội bộ đang mở trên Edge, trích xuất UI/UX màn hình danh sách hợp đồng giúp tôi, chỉ đọc thôi", "should_trigger": true},
+  {"query": "Lưu trang shopee.vn vào thư viện UI-UX-Library, chụp cả bản mobile 375px", "should_trigger": true},
+  {"query": "Web stripe.com dùng font gì, màu chủ đạo, bo góc bao nhiêu? Ghi lại thành một study để sau này dùng lại", "should_trigger": true},
+  {"query": "Học hỏi cách Traveloka làm date picker và stepper số khách, ghi lại business rules trên popup", "should_trigger": true},
+  {"query": "/ui-ux-library https://vnexpress.net", "should_trigger": true},
+  {"query": "Kiểm tra độ tương phản WCAG thực tế của trang tiki.vn và lưu kết quả vào thư viện mẫu UI", "should_trigger": true},
+  {"query": "Mình thích giao diện của notion.so, lấy giúp bộ CSS variables của nó để mình làm theo", "should_trigger": true},
+  {"query": "So sánh cách MoMo và ZaloPay làm màn hình thanh toán trên mobile, lưu cả hai vào thư viện", "should_trigger": true},
+
+  {"query": "Thiết kế cho tôi một landing page mới cho sản phẩm bảo hiểm, phong cách tối giản", "should_trigger": false},
+  {"query": "Viết SRS cho tính năng phê duyệt hợp đồng dựa trên màn hình CMS hiện tại", "should_trigger": false},
+  {"query": "Chụp màn hình trang google.com rồi gửi cho tôi", "should_trigger": false},
+  {"query": "Sửa lỗi CSS nút bấm bị lệch trong file Button.tsx", "should_trigger": false},
+  {"query": "Tạo design system bằng shadcn/ui với bảng màu xanh lá cho dự án React của tôi", "should_trigger": false},
+  {"query": "Tóm tắt nội dung bài báo ở https://vnexpress.net/abc-123.html", "should_trigger": false},
+  {"query": "Audit accessibility cho code HTML trong repo này và sửa các lỗi contrast", "should_trigger": false},
+  {"query": "Làm prototype HTML màn hình đăng nhập theo mockup Figma này", "should_trigger": false},
+  {"query": "Trên tab CMS đang mở, bấm nút Duyệt cho hợp đồng HD-0012 giúp tôi", "should_trigger": false},
+  {"query": "Làm trang hướng dẫn sử dụng có ảnh chụp đánh số cho web app nội bộ của tôi", "should_trigger": false}
+]

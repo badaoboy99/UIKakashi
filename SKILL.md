@@ -21,13 +21,13 @@ Skill này kết hợp **khảo sát thực tế trên trình duyệt** (`chrome
   - `meta.json` — Metadata hiển thị ngoài gallery (tên, URL, tags, style, bảng màu, điểm, tóm tắt, danh sách ảnh)
   - `study.md` — Tài liệu phân tích tổng hợp 10 mục chuẩn (xem [references/study-template.md](references/study-template.md))
   - `pages/*.md` — *(Tùy chọn, mô hình Master + Page Overrides)* Phân tích riêng từng màn hình con sâu hơn nếu cần (vd: `pages/search-filters.md`, `pages/checkout.md`)
-  - `tokens.json` — Dữ liệu đo thực tế từ DOM + tầng **W3C DTCG semantic tokens** (`$value`, `$type`)
-  - `tokens.css` — Biến CSS `:root` (`--color-*`, `--font-*`, `--space-*`, `--radius-*`, `--shadow-*`) copy dùng ngay
+  - `tokens.json` — Số đo thật từ DOM + tầng **W3C DTCG semantic tokens** (`$value`, `$type`), sinh bởi `scripts/build_tokens.py`
+  - `tokens.css` — Biến CSS `:root` (`--color-*`, `--font-*`, `--space-*`, `--radius-*`, `--shadow-*`, `--duration-*`, `--ease-*`), sinh bởi `scripts/build_tokens.py`
   - `screenshots/` — Ảnh chụp đa trạng thái: Desktop, Popups/Pickers, Bộ lọc/Chi tiết, và Mobile (`375px`)
 
 ---
 
-## Quy trình bắt buộc (6 bước)
+## Quy trình bắt buộc
 
 ### Bước 1: Xác định mục tiêu & nguồn truy cập
 1. Xác định `url` (hoặc tab đang mở trên Chrome/Edge), `slug` (viết thường nối bằng `-`, ví dụ `airbnb-com-vn`), và thư mục thư viện (`--library`, mặc định `~/Documents/UI-UX-Library`). Tên thư mục `studies/<slug>/` phải trùng với `slug` trong `meta.json`.
@@ -43,7 +43,11 @@ Skill này kết hợp **khảo sát thực tế trên trình duyệt** (`chrome
 - **Trang cần đăng nhập:** chỉ dùng phiên đăng nhập sẵn có của người dùng; không nhập mật khẩu. Nếu bị chặn, dừng lại và báo người dùng.
 - **Dark mode:** nếu site có chế độ tối, ghi nhận và (nếu chuyển được mà không lưu thiết lập vào tài khoản) đo thêm một lượt ở chế độ tối.
 
-**Bảo mật dữ liệu (bắt buộc với web nội bộ):** Ảnh chụp và `study.md` chỉ được chứa giao diện, không được lộ dữ liệu thật. Trước khi chụp, che dữ liệu cá nhân/khách hàng (họ tên, SĐT, email, CMND/CCCD, số hợp đồng, số tiền, địa chỉ…) bằng cách thay text hiển thị tạm thời qua `evaluate_script` (vd. đổi `textContent` thành `Nguyễn Văn A`, `09xx xxx xxx`) — thay đổi này chỉ ở trình duyệt, không gửi về server, và tải lại trang để khôi phục sau khi chụp. Nếu không che được, không lưu ảnh đó và ghi chú trong `study.md`. Không ghi token, cookie, URL có tham số phiên vào bất kỳ tệp nào.
+**Bảo mật dữ liệu (bắt buộc với web nội bộ):** Ảnh chụp, `study.md` và số đo chỉ được chứa giao diện, không được lộ dữ liệu thật.
+1. Trước mỗi lần chụp/đo, chạy [references/mask-sensitive.js](references/mask-sensitive.js) (`evaluate_script`, `sourcePath: "<SKILL_DIR>/references/mask-sensitive.js"`). Script tự che email, SĐT, CMND/CCCD, số thẻ, số tiền VND và giá trị ô nhập — chỉ trong tab, không gửi gì về server.
+2. Script **không nhận ra tên người, địa chỉ, ghi chú tự do**: che thủ công bằng `evaluate_script` (đổi `textContent` của các ô đó thành `Nguyễn Văn A`, `Địa chỉ mẫu`…).
+3. Xem lại ảnh chụp trước khi lưu; ảnh còn lộ dữ liệu thì không lưu và ghi chú trong `study.md`. Không ghi token, cookie, URL có tham số phiên vào bất kỳ tệp nào. Tải lại trang sau khi xong để khôi phục.
+Với web công khai, không cần bước này (giá bán, hotline… là một phần của giao diện).
 
 Khảo sát tối thiểu **4 góc nhìn** sau (khi được phép tương tác đọc):
 1. **Desktop Overview (`1440px+`):** Trang chủ / Danh sách chính — cấu trúc điều hướng, hero/search, mật độ thẻ/bảng.
@@ -51,25 +55,36 @@ Khảo sát tối thiểu **4 góc nhìn** sau (khi được phép tương tác 
 3. **Trang Chi tiết / Chuyển đổi (Detail / Conversion):** Khung nội dung chi tiết, bảng giá/thông số, Sticky CTA bar, Trust signals.
 4. **Mobile Responsive (`375×812`):** Dùng `emulate` / `resize_page` sang `375x812` (trên tab tạm, nhớ khôi phục hoặc đóng tab tạm) để chụp và kiểm tra cách co giãn layout, sticky bar dưới đáy và touch target (`>=44px`).
 
-### Bước 3: Đo thông số kỹ thuật thực tế (`extract-tokens.js`)
-Chạy đoạn JS tại [references/extract-tokens.js](references/extract-tokens.js) trên trang đang mở để thu thập số liệu thật (không đoán). Với `chrome-devtools` MCP: `evaluate_script` với `sourcePath: "<SKILL_DIR>/references/extract-tokens.js"` (hoặc dán nội dung file vào `function`). Chạy ở cả Desktop và Mobile `375px` nếu layout khác biệt.
-- Bảng màu (Backgrounds, Text, Borders) kèm **WCAG Contrast Ratio** thực tế. Màu `oklch()` / `lab()` / `color()` được quy đổi sang hex sRGB và giữ giá trị gốc trong `[...]` — khi viết `tokens.css` nên dùng giá trị gốc đó. `contrastAudit` xếp theo tần suất; `contrastFailures` liệt kê riêng các cặp **không đạt AA** (đã xét cỡ chữ lớn/thường theo WCAG) — luôn đưa các cặp này vào mục 8 của `study.md`.
-- Typography (`fontFamily`, scale `fontSize / lineHeight / fontWeight`, headings)
-- Spacing & Gap Scale (`padding`, `gap`) + nhận diện mức độ mật độ (`Spacious` / `Standard` / `Dense`)
-- Shape & Elevation (`borderRadius`, `boxShadow`)
-- Motion & Transitions (`transitionProperty`, `transitionDuration`, `transitionTimingFunction`)
-- Iconography (`svgCount`, kích thước icon phổ biến, `strokeWidth`)
-- Component Specs (`body`, `header`, `main`, `h1`, `primaryButton`, `firstInput`) — `primaryButton` là nút có nền đặc lớn nhất (ưu tiên trong `<main>`); hãy đối chiếu với ảnh chụp, nếu chọn sai thì đo lại nút CTA thật bằng `take_snapshot` + `evaluate_script` trên phần tử đó.
-- `meta.sampledElements` / `meta.visibleElements` cho biết mức lấy mẫu; số đếm trong kết quả là trên mẫu, không phải toàn trang.
+Lưu ảnh vào `studies/<slug>/screenshots/` (PNG). Các file trung gian (JSON đo, ảnh dùng cho Bước 3b) để trong một **thư mục tạm ngoài thư viện**, ký hiệu `<TMP>` bên dưới.
 
-### Bước 4: Xuất đủ 4 tệp dữ liệu trong `studies/<slug>/`
-1. **`tokens.json`**: Gồm `measured` (kết quả đo từ `extract-tokens.js`) và `dtcg` (tầng token chuẩn W3C `$value` / `$type` cho `color`, `typography`, `spacing`, `radius`, `shadow`). Đặt tên semantic theo quy tắc, không đoán cảm tính:
-   - `color.bg` = nền xuất hiện nhiều nhất trong `backgrounds`; `color.surface` = nền phụ của card/panel; `color.text` = màu chữ phổ biến nhất; `color.muted` = màu chữ phổ biến thứ hai có độ tương phản thấp hơn; `color.border` = màu viền phổ biến nhất.
-   - `color.accent` = nền của `primaryButton` (đã đối chiếu ảnh). Màu nào không rõ vai trò thì đặt `color.extra-1`, `color.extra-2`… thay vì gán vai trò.
-   - Mỗi token ghi nguồn đo trong `$description` (vd. `"backgrounds #1, 212/1500 mẫu"`).
-2. **`tokens.css`**: Sinh khối `:root { ... }` rõ ràng từ giá trị đã đo để tái sử dụng ngay trong HTML/CSS/Tailwind.
-3. **`study.md`** (và tùy chọn `pages/*.md` cho trang con phức tạp): Viết đầy đủ 10 mục theo [references/study-template.md](references/study-template.md), bao gồm cả **Component Specs CSS**, **Anti-Patterns**, và **Pre-Delivery Checklist**.
-4. **`meta.json`**: Đúng schema chuẩn (có thể thêm `style`, `density`, `contrastSummary` để hiển thị trên gallery):
+### Bước 3: Đo thông số kỹ thuật thực tế (`extract-tokens.js`)
+Chạy [references/extract-tokens.js](references/extract-tokens.js) trên trang đang mở (không đoán số): `evaluate_script` với `sourcePath: "<SKILL_DIR>/references/extract-tokens.js"` và `filePath: "<TMP>/desktop.json"`. Nếu layout mobile khác biệt, chạy lại ở `375px` và lưu `<TMP>/mobile.json`. Kết quả gồm:
+- Bảng màu (backgrounds, text, borders). Màu `oklch()` / `lab()` / `color()` được quy đổi sang hex sRGB, giá trị gốc nằm trong `[...]`.
+- Tương phản WCAG: `contrastAudit` (theo tần suất), `contrastFailures` (các cặp **không đạt AA**, đã xét chữ lớn/thường), `contrastNeedsVisualCheck` (chữ nằm trên ảnh/gradient — không tính được từ CSS, đo ở Bước 3b).
+- Typography, spacing/gap, border-radius, box-shadow, transition, icon SVG.
+- Component Specs (`body`, `header`, `main`, `h1`, `primaryButton`, `firstInput`). `primaryButton` là nút có nền màu (ưu tiên màu thương hiệu, rồi nút trong `<main>`, rồi nút lớn nhất), kèm `accentColor` / `onAccentColor` — đối chiếu với ảnh chụp.
+- `meta.sampledElements` / `meta.visibleElements`: số đếm là trên mẫu, không phải toàn trang.
+
+### Bước 3b: Đo tương phản chữ trên ảnh/gradient (khi `contrastNeedsVisualCheck` không rỗng)
+Làm ngay trên tab vừa đo (chưa tải lại, chưa chạy lại extract-tokens.js), lặp đến khi `remaining` = 0:
+1. `evaluate_script` với `sourcePath: "<SKILL_DIR>/references/visual-check.js"`, `filePath: "<TMP>/visual-N.json"` — script ẩn chữ cần đo (chỉ trong tab), cuộn tới vị trí và trả về khung chữ.
+2. `take_screenshot` **chỉ viewport** (không `fullPage`), định dạng PNG, lưu `<TMP>/visual-N.png`.
+3. `python3 "<SKILL_DIR>/scripts/contrast_on_image.py" --checks <TMP>/visual-N.json --screenshot <TMP>/visual-N.png --out <TMP>/visual-results.json`
+
+Script báo tỉ lệ tương phản ở bách phân vị 10 (vùng nền tệ nhất quyết định) kèm PASS/FAIL AA. Mục nằm ngoài màn hình (carousel) hoặc luôn bị header/thanh dính che được trả về trong `skipped` và ghi "không đo được" trong tóm tắt. Kết quả gắn với mã lần đo (`runId`): nếu chạy lại extract-tokens.js thì phải làm lại Bước 3b, `build_tokens.py` sẽ bỏ qua kết quả lệch lần đo. Xong thì tải lại trang để hiện lại chữ.
+
+### Bước 4: Sinh token tự động, rồi viết study
+1. **Sinh `tokens.json`, `tokens.css` và palette/typography của `meta.json` bằng script — không chép tay số liệu:**
+   ```bash
+   python3 "<SKILL_DIR>/scripts/build_tokens.py" --study-dir ~/Documents/UI-UX-Library/studies/<slug> \
+     --measured <TMP>/desktop.json [--measured-mobile <TMP>/mobile.json] [--visual-results <TMP>/visual-results.json]
+   ```
+   Script gán vai trò màu theo quy tắc cố định và in nguồn của từng vai trò:
+   - `bg` = nền thực tế nằm sau nhiều đoạn chữ nhất; `surface` = nền sau chữ phổ biến kế tiếp; `text` = màu chữ phổ biến nhất; `muted` = màu chữ xám kế tiếp, nhạt hơn `text` nhưng vẫn ≥ 2:1 trên `bg`; `border` = màu viền phổ biến nhất khác màu `bg`.
+   - `accent` = màu nền của `primaryButton` (nút có màu thương hiệu được ưu tiên hơn nút xám; lấy cả màu ở lớp con hoặc gradient), `on-accent` = màu chữ/icon hiển thị trên nút đó. Các màu phổ biến còn lại thành `extra-1…6`, không gán vai trò.
+   - **Đối chiếu bảng vai trò in ra với ảnh chụp.** Sai thì chạy lại với `--role accent=#HEX` hoặc `--role surface=none`. Không sửa tay `tokens.css` / `tokens.json`.
+2. **`study.md`** (và tùy chọn `pages/*.md`): viết đủ 10 mục theo [references/study-template.md](references/study-template.md). Số liệu trong study lấy từ `tokens.css` / `tokens.json` vừa sinh. Đưa mọi cặp trong `contrastFailures` và kết quả FAIL của Bước 3b vào mục 8. Có thể chèn ảnh bằng `![nhãn](screenshots/ten-anh.png)`.
+3. **`meta.json`**: bổ sung các trường mô tả (title, url, category, tags, mode, style, density, score, summary, screenshots, highlights). Giữ nguyên `palette`, `typography`, `contrastSummary` do script ghi. `slug` phải trùng tên thư mục. Ví dụ đầy đủ:
 
 ```json
 {
@@ -111,10 +126,16 @@ Chạy đoạn JS tại [references/extract-tokens.js](references/extract-tokens
 | Accessibility | `contrastFailures` rỗng, có focus ring, nút icon có nhãn | 1–3 lỗi nhỏ | Lỗi tương phản ở nội dung chính |
 | Mobile 375px | Không tràn ngang, touch target ≥44px | Lỗi nhỏ | Vỡ layout |
 
+### Bước 4b: Kiểm tra dữ liệu nhạy cảm (bắt buộc, kể cả web công khai)
+```bash
+python3 "<SKILL_DIR>/scripts/check_sensitive.py" ~/Documents/UI-UX-Library/studies/<slug>
+```
+Script quét `study.md`, `pages/*.md`, `meta.json`, `tokens.json`, `tokens.css` tìm email, SĐT, CMND/CCCD, số thẻ, JWT, URL chứa token/phiên. Báo lỗi (exit 1) thì che/xóa rồi chạy lại. Thông tin đúng là công khai (hotline in trên web công khai) thì thêm `--ignore "<chuỗi>"`. Ảnh chụp không quét được: tự kiểm tra bằng mắt.
+
 ### Bước 5: Cập nhật trang Gallery `index.html`
 ```bash
 python3 "<SKILL_DIR>/scripts/build_library.py" --library ~/Documents/UI-UX-Library
 ```
 
 ### Bước 6: Báo cáo cho người dùng
-Trả về link trực tiếp tới `study.md`, `tokens.css`, và `index.html`, kèm tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns).
+Trả về link trực tiếp tới `study.md`, `tokens.css`, và `index.html`, kèm tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns) và nói rõ những vai trò màu đã chỉnh tay bằng `--role` (nếu có).

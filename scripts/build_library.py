@@ -15,8 +15,22 @@ from typing import Any
 DEFAULT_LIBRARY = Path.home() / "Documents" / "UI-UX-Library"
 
 
-def escape_inline(text: str) -> str:
-    """Escape HTML and format inline markdown (code, bold, italic, links)."""
+SAFE_RELATIVE_SRC = re.compile(r"^(?![a-zA-Z][\w+.-]*:)(?!/)(?!.*(?:^|/)\.\.(?:/|$))[\w./%-]+$")
+
+
+def image_html(alt: str, src: str, img_base: str) -> str:
+    """Images: https URLs, or paths relative to the study folder (no '..', no other schemes)."""
+    if src.startswith("https://") or src.startswith("http://"):
+        url = src
+    elif SAFE_RELATIVE_SRC.match(src):
+        url = img_base + (src[2:] if src.startswith("./") else src)
+    else:
+        return alt
+    return f'<img class="md-img" src="{url}" alt="{alt}" loading="lazy">'
+
+
+def escape_inline(text: str, img_base: str = "") -> str:
+    """Escape HTML and format inline markdown (code, images, bold, italic, links)."""
     code_spans: list[str] = []
 
     def stash_code(match: re.Match[str]) -> str:
@@ -26,6 +40,7 @@ def escape_inline(text: str) -> str:
 
     text = re.sub(r"`([^`]+)`", stash_code, text)
     text = html.escape(text)
+    text = re.sub(r"!\[([^\]]*)\]\(([^)\s]+)\)", lambda m: image_html(m.group(1), m.group(2), img_base), text)
     text = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2" target="_blank" rel="noopener noreferrer">\1</a>', text)
     text = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", text)
     text = re.sub(r"(?<!\*)\*([^*]+)\*(?!\*)", r"<em>\1</em>", text)
@@ -45,8 +60,44 @@ def parse_table_row(line: str) -> list[str]:
     return [cell.strip() for cell in stripped.split("|")]
 
 
-def markdown_to_html(md_text: str) -> str:
-    """Convert study Markdown into clean, safe HTML without external dependencies."""
+LIST_ITEM = re.compile(r"^(\s*)([-*]|\d+\.)\s+(.*)$")
+
+
+def render_list(lines: list[str], i: int, inline) -> tuple[str, int]:
+    """Render a (possibly nested) list starting at lines[i]; nesting follows indentation."""
+    first = LIST_ITEM.match(lines[i])
+    base = len(first.group(1).expandtabs(4))
+    tag = "ol" if first.group(2)[0].isdigit() else "ul"
+    items: list[str] = []
+    n = len(lines)
+    while i < n:
+        m = LIST_ITEM.match(lines[i])
+        if m:
+            indent = len(m.group(1).expandtabs(4))
+            if indent < base:
+                break
+            if indent > base and items:
+                sub, i = render_list(lines, i, inline)
+                items[-1] = items[-1][:-5] + sub + "</li>"
+                continue
+            items.append(f"<li>{inline(m.group(3))}</li>")
+            i += 1
+            continue
+        # An indented, non-empty line continues the previous item.
+        if items and lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) > base:
+            items[-1] = items[-1][:-5] + " " + inline(lines[i].strip()) + "</li>"
+            i += 1
+            continue
+        break
+    return f"<{tag}>{''.join(items)}</{tag}>", i
+
+
+def markdown_to_html(md_text: str, img_base: str = "") -> str:
+    """Convert study Markdown into clean, safe HTML without external dependencies.
+    img_base: prefix for relative image paths (the study folder, as seen from index.html)."""
+    def inline(t: str) -> str:
+        return escape_inline(t, img_base)
+
     lines = md_text.splitlines()
     out: list[str] = []
     i = 0
@@ -80,14 +131,14 @@ def markdown_to_html(md_text: str) -> str:
         heading_match = re.match(r"^(#{1,4})\s+(.*)$", stripped)
         if heading_match:
             level = len(heading_match.group(1))
-            out.append(f"<h{level}>{escape_inline(heading_match.group(2))}</h{level}>")
+            out.append(f"<h{level}>{inline(heading_match.group(2))}</h{level}>")
             i += 1
             continue
 
         if stripped.startswith(">"):
             quote_lines: list[str] = []
             while i < n and lines[i].strip().startswith(">"):
-                quote_lines.append(escape_inline(lines[i].strip().lstrip(">").strip()))
+                quote_lines.append(inline(lines[i].strip().lstrip(">").strip()))
                 i += 1
             out.append(f"<blockquote>{'<br>'.join(quote_lines)}</blockquote>")
             continue
@@ -99,30 +150,17 @@ def markdown_to_html(md_text: str) -> str:
             while i < n and "|" in lines[i].strip() and lines[i].strip():
                 rows.append(parse_table_row(lines[i]))
                 i += 1
-            thead = "".join(f"<th>{escape_inline(h)}</th>" for h in headers)
+            thead = "".join(f"<th>{inline(h)}</th>" for h in headers)
             tbody = "".join(
-                "<tr>" + "".join(f"<td>{escape_inline(c)}</td>" for c in row) + "</tr>"
+                "<tr>" + "".join(f"<td>{inline(c)}</td>" for c in row) + "</tr>"
                 for row in rows
             )
             out.append(f'<div class="table-wrap"><table><thead><tr>{thead}</tr></thead><tbody>{tbody}</tbody></table></div>')
             continue
 
-        if re.match(r"^[-*]\s+", stripped):
-            items: list[str] = []
-            while i < n and re.match(r"^\s*[-*]\s+", lines[i]):
-                item_text = re.sub(r"^\s*[-*]\s+", "", lines[i])
-                items.append(f"<li>{escape_inline(item_text)}</li>")
-                i += 1
-            out.append(f"<ul>{''.join(items)}</ul>")
-            continue
-
-        if re.match(r"^\d+\.\s+", stripped):
-            items = []
-            while i < n and re.match(r"^\s*\d+\.\s+", lines[i]):
-                item_text = re.sub(r"^\s*\d+\.\s+", "", lines[i])
-                items.append(f"<li>{escape_inline(item_text)}</li>")
-                i += 1
-            out.append(f"<ol>{''.join(items)}</ol>")
+        if LIST_ITEM.match(line):
+            list_html, i = render_list(lines, i, inline)
+            out.append(list_html)
             continue
 
         para_lines: list[str] = []
@@ -138,7 +176,7 @@ def markdown_to_html(md_text: str) -> str:
                 or re.match(r"^-{3,}$", cur)
             ):
                 break
-            para_lines.append(escape_inline(cur))
+            para_lines.append(inline(cur))
             i += 1
         out.append(f"<p>{' '.join(para_lines)}</p>")
 
@@ -165,6 +203,7 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
             continue
 
         slug = meta.get("slug") or entry.name
+        img_base = html.escape(f"studies/{entry.name}/")
         study_path = entry / "study.md"
         study_md = study_path.read_text(encoding="utf-8") if study_path.exists() else ""
 
@@ -185,7 +224,7 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
             for page_file in sorted(pages_dir.glob("*.md")):
                 pages.append({
                     "name": page_file.stem,
-                    "html": markdown_to_html(page_file.read_text(encoding="utf-8")),
+                    "html": markdown_to_html(page_file.read_text(encoding="utf-8"), img_base),
                 })
 
         screenshots = []
@@ -216,7 +255,7 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
             "typography": meta.get("typography", {}),
             "highlights": meta.get("highlights", []),
             "screenshots": screenshots,
-            "studyHtml": markdown_to_html(study_md),
+            "studyHtml": markdown_to_html(study_md, img_base),
             "pages": pages,
             "tokens": tokens,
             "tokensCss": tokens_css,
@@ -243,15 +282,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --ink-muted: #6c6c6c;
     --ink-disabled: #c1c1c1;
     --border: #dddddd;
-    --accent: #ff385c;
-    --accent-hover: #da1249;
-    --accent-gradient: linear-gradient(to right, rgb(230, 30, 77) 0%, rgb(227, 28, 95) 50%, rgb(215, 4, 102) 100%);
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --accent-gradient: linear-gradient(to right, #4f46e5 0%, #5b3fd9 50%, #6d28d9 100%);
     --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.02), 0 2px 6px rgba(0, 0, 0, 0.04), 0 4px 8px rgba(0, 0, 0, 0.10);
     --shadow-popover: 0 0 0 1px rgba(0, 0, 0, 0.02), 0 8px 24px rgba(0, 0, 0, 0.10);
     --radius-card: 20px;
     --radius-pill: 32px;
     --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
-    --font-sans: "Airbnb Cereal VF", Circular, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }
   [data-theme="dark"] {
@@ -702,6 +741,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .prose h2 { font-size: 17.5px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
   .prose h3 { font-size: 15px; }
   .prose p, .prose li { font-size: 14.5px; line-height: 1.55; }
+  .prose .md-img { display: block; max-width: 100%; height: auto; margin: 8px 0; border: 1px solid var(--border); border-radius: 12px; }
+  .prose li > ul, .prose li > ol { margin: 4px 0; }
   .prose code {
     font-family: var(--font-mono);
     font-size: 12.5px;
