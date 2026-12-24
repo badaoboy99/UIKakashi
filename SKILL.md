@@ -46,13 +46,34 @@ Skill này kết hợp **khảo sát thực tế trên trình duyệt** (`chrome
 ### Bước 1: Xác định mục tiêu & nguồn truy cập
 1. Xác định `url` (hoặc tab đang mở trên Chrome/Edge), `slug` (viết thường nối bằng `-`, ví dụ `airbnb-com-vn`), và thư mục thư viện (`--library`, mặc định `~/Documents/UI-UX-Library`). Tên thư mục `studies/<slug>/` phải trùng với `slug` trong `meta.json`.
 2. Chọn cách đọc trang phù hợp (**luôn ở chế độ chỉ đọc**, tuyệt đối không submit/sửa/xóa dữ liệu thật trên web nội bộ):
-   - **Tab đang mở trên Chrome:** dùng `chrome-devtools` MCP (`list_pages`, `select_page`, `take_screenshot`, `take_snapshot`, `evaluate_script`, `emulate`).
-   - **Tab đang mở trên Microsoft Edge:** dùng CLI `chrome-devtools` (tìm bằng `command -v chrome-devtools`) với `--autoConnect --userDataDir=<thư mục profile Edge>` (Linux thường là `~/.config/microsoft-edge`, Windows `%LOCALAPPDATA%\Microsoft\Edge\User Data`, macOS `~/Library/Application Support/Microsoft Edge`) và `--sessionId=<uuid>` (luôn `stop` sau khi xong). Nếu không có CLI hoặc không kết nối được, hỏi người dùng thay vì đoán đường dẫn.
+   - **Tab đang mở trên Chrome:** dùng `chrome-devtools` MCP (`list_pages` để lấy URL của tab đó). **Không thao tác trên chính tab người dùng đang làm việc:** mở **tab khảo sát riêng** cùng URL (`new_page` với `background: true`, **không** dùng `isolatedContext` để giữ phiên đăng nhập) và làm mọi việc trên tab này, theo mục "An toàn khi khảo sát" bên dưới.
+   - **Tab đang mở trên Microsoft Edge:** dùng CLI `chrome-devtools` (tìm bằng `command -v chrome-devtools`) với `--autoConnect --userDataDir=<thư mục profile Edge>` (Linux thường là `~/.config/microsoft-edge`, Windows `%LOCALAPPDATA%\Microsoft\Edge\User Data`, macOS `~/Library/Application Support/Microsoft Edge`) và `--sessionId=<uuid>` (luôn `stop` sau khi xong); cũng mở tab khảo sát riêng như trên, cài khóa ghi bằng `navigate_page <pageId> --url <URL> --initScript "$(printf '(%s)();' "$(cat "<SKILL_DIR>/references/write-guard.js")")"`. Nếu không có CLI hoặc không kết nối được, hỏi người dùng thay vì đoán đường dẫn.
    - **Web công khai chưa mở sẵn:** mở tab nền (`new_page` với `background: true` để không làm phiền tab của người dùng) hoặc dùng công cụ trình duyệt riêng của AI đang chạy (vd. `browser` subagent trên Antigravity) nếu nó có đủ thao tác ở Bước 0, và đóng tab tạm sau khi chụp/đo xong.
+
+3. **An toàn khi khảo sát (bắt buộc với web nội bộ và mọi trang đang đăng nhập; nên làm cả với web công khai).** AI dùng chính phiên đăng nhập (và quyền, kể cả quyền admin) của người dùng, nên mọi cú bấm đều là thao tác thật trên hệ thống đang chạy.
+   - **Khóa ghi trên tab khảo sát — [references/write-guard.js](references/write-guard.js).** Mỗi lần mở/chuyển trang trên tab khảo sát đều đi qua `navigate_page` kèm `initScript` = `"(" + <nội dung write-guard.js> + ")();"` (đọc file rồi bọc như vậy). Script chặn ngay trong tab mọi request ghi (POST/PUT/PATCH/DELETE qua fetch/XHR, sendBeacon, WebSocket.send), form submit không phải GET, và tự trả lời "Hủy" cho `confirm()`/`prompt()`. Đọc vẫn chạy bình thường.
+     - Muốn mở một link (trang chi tiết, trang khác): đọc `href` rồi `navigate_page` + `initScript`, không click vào link, để trang mới có khóa ngay từ đầu. Tải lại trang cũng dùng `navigate_page` (`type: "reload"`) kèm `initScript`.
+     - Lỡ bấm làm trang chuyển hoặc tải lại thì trang mới **không còn khóa**: sau mỗi lần như vậy, chạy `evaluate_script` với `sourcePath` = write-guard.js để kiểm tra. Nếu `mode` không phải `before-page-scripts` thì mở lại trang bằng `navigate_page` + `initScript` trước khi bấm tiếp.
+     - Công cụ trình duyệt không có `initScript`: được xem, cuộn, chụp và đo, nhưng **không bấm** bất kỳ điều khiển nào trên web nội bộ.
+     - Sau mỗi thao tác, xem `blocked` (chạy lại write-guard.js trả về trạng thái). Có mục bị chặn nghĩa là thao tác vừa rồi là **ghi dữ liệu**: không thử lại, không tìm cách vượt, ghi vào `study.md` như một quan sát ("nút X gửi POST /path").
+     - Tìm kiếm/lọc bị chặn vì trang dùng POST để đọc (vd. GraphQL): ghi nhận và bỏ qua; chỉ tắt khóa cho đúng trang đó khi người dùng đồng ý rõ ràng.
+   - **Hộp thoại:** mọi `evaluate_script` trên web nội bộ dùng `dialogAction: "dismiss"`; hộp thoại hiện ra sau khi bấm thì `handle_dialog` với `dismiss`. Hộp hỏi "Bạn có chắc…?" xuất hiện = vừa bấm vào hành động ghi: hủy và không bấm lại.
+   - **Được làm:** cuộn, hover, mở/đóng menu, dropdown, tab, popup, drawer, date picker (chỉ xem rồi đóng bằng Esc/"Hủy"/"Đóng"), đổi trang danh sách, sắp xếp/lọc/tìm kiếm trên trang danh sách, mở trang chi tiết bằng link xem.
+   - **Không được làm (kể cả khi khóa ghi đang bật):**
+     - Bấm nút hành động: Lưu, Cập nhật, Gửi, Duyệt, Từ chối, Xóa, Hủy đơn, Xuất bản, Kích hoạt, Đồng bộ, Import, Export/Tải báo cáo, Chạy/Run job, Gửi thông báo/email, Thanh toán, Đăng xuất.
+     - Đổi giá trị trong form sửa bản ghi có sẵn, công tắc bật/tắt (thường tự lưu ngay), sửa trực tiếp trong bảng, kéo thả sắp xếp, tải file lên.
+     - Phím có thể kích hoạt hành động: Enter trong ô nhập của form, Delete/Backspace khi đang chọn dòng, Ctrl+S. Chỉ dùng Esc, Tab, phím mũi tên bên trong picker đang mở.
+     - Mở link có dạng hành động (`/delete`, `/logout`, `?action=`, `/approve`, `/export`…), vì link GET không bị khóa ghi chặn.
+     - Vào khu vực quản trị hệ thống: người dùng & phân quyền, cấu hình, tích hợp/API key, thanh toán — trừ khi người dùng yêu cầu rõ ràng, và khi đó chỉ xem.
+     - Picker/stepper chỉ thử trong màn hình **tạo mới** hoặc bộ lọc; đóng bằng "Hủy" hoặc đóng tab, không lưu nháp.
+   - **Không chắc một nút có ghi dữ liệu hay không: không bấm, hỏi người dùng.**
+   - **Giới hạn:** tối đa khoảng 15 lần mở trang trên web nội bộ cho một study; cần nhiều hơn thì hỏi người dùng. Không mở hàng loạt trang chi tiết.
+   - **Khuyến nghị cho người dùng:** nếu có tài khoản chỉ xem hoặc môi trường staging/UAT thì dùng chúng thay cho tài khoản thật có quyền ghi.
+   - **Kết thúc:** đóng tab khảo sát (cùng mọi tab tạm), `stop` phiên CLI nếu dùng. Không để tab nào còn đang thu nhỏ kích thước, ẩn chữ hay che dữ liệu.
 
 ### Bước 2: Khảo sát 4 góc độ thực tế (Không dừng ở 1 màn hình tĩnh)
 **Chuẩn bị trang trước khi chụp/đo:**
-- **Cookie banner / popup quảng cáo:** trên web công khai, đóng bằng nút "Từ chối"/"Đóng" (không bấm "Đồng ý" thay người dùng). Trên web nội bộ, không bấm gì ngoài việc mở/đóng popup để xem.
+- **Cookie banner / popup quảng cáo:** trên web công khai, đóng bằng nút "Từ chối"/"Đóng" (không bấm "Đồng ý" thay người dùng). Trên web nội bộ, chỉ bấm những gì mục "An toàn khi khảo sát" cho phép.
 - **Nội dung tải dần (lazy load):** cuộn từ từ xuống cuối trang rồi cuộn lại đầu trang trước khi chạy Bước 3, để ảnh/thẻ bên dưới đã được render.
 - **Trang cần đăng nhập:** chỉ dùng phiên đăng nhập sẵn có của người dùng; không nhập mật khẩu. Nếu bị chặn, dừng lại và báo người dùng.
 - **Dark mode:** nếu site có chế độ tối, ghi nhận và (nếu chuyển được mà không lưu thiết lập vào tài khoản) đo thêm một lượt ở chế độ tối.
@@ -60,12 +81,12 @@ Skill này kết hợp **khảo sát thực tế trên trình duyệt** (`chrome
 **Bảo mật dữ liệu (bắt buộc với web nội bộ):** Ảnh chụp, `study.md` và số đo chỉ được chứa giao diện, không được lộ dữ liệu thật.
 1. Trước mỗi lần chụp/đo, chạy [references/mask-sensitive.js](references/mask-sensitive.js) (`evaluate_script`, `sourcePath: "<SKILL_DIR>/references/mask-sensitive.js"`). Script tự che email, SĐT, CMND/CCCD, số thẻ, số tiền VND và giá trị ô nhập — chỉ trong tab, không gửi gì về server.
 2. Script **không nhận ra tên người, địa chỉ, ghi chú tự do**: che thủ công bằng `evaluate_script` (đổi `textContent` của các ô đó thành `Nguyễn Văn A`, `Địa chỉ mẫu`…).
-3. Xem lại ảnh chụp trước khi lưu; ảnh còn lộ dữ liệu thì không lưu và ghi chú trong `study.md`. Không ghi token, cookie, URL có tham số phiên vào bất kỳ tệp nào. Tải lại trang sau khi xong để khôi phục.
+3. Xem lại ảnh chụp trước khi lưu; ảnh còn lộ dữ liệu thì không lưu và ghi chú trong `study.md`. Không ghi token, cookie, URL có tham số phiên vào bất kỳ tệp nào. Script che cả **giá trị ô nhập** trong tab: chỉ chạy trên tab khảo sát (đang khóa ghi), không bao giờ trên tab người dùng đang làm việc, và đóng tab sau khi xong.
 Với web công khai, không cần bước này (giá bán, hotline… là một phần của giao diện).
 
-Khảo sát tối thiểu **4 góc nhìn** sau (khi được phép tương tác đọc):
+Khảo sát tối thiểu **4 góc nhìn** sau, chỉ với các thao tác mà mục "An toàn khi khảo sát" (Bước 1) cho phép:
 1. **Desktop Overview (`1440px+`):** Trang chủ / Danh sách chính — cấu trúc điều hướng, hero/search, mật độ thẻ/bảng.
-2. **Popup, Picker & Bộ lọc tương tác:** Bấm mở các popup chính (Search gợi ý, Date/Month/Year Picker, Guest/Quantity Stepper, Filter Modal/Drawer) để chụp ảnh và đọc Business Rules (`disabled`, giới hạn min/max, phím tắt, thông báo).
+2. **Popup, Picker & Bộ lọc tương tác:** Bấm mở các popup chính (Search gợi ý, Date/Month/Year Picker, Guest/Quantity Stepper, Filter Modal/Drawer) để chụp ảnh và đọc Business Rules — trên web nội bộ chỉ thử trong bộ lọc hoặc màn tạo mới, không bao giờ lưu — (`disabled`, giới hạn min/max, phím tắt, thông báo).
 3. **Trang Chi tiết / Chuyển đổi (Detail / Conversion):** Khung nội dung chi tiết, bảng giá/thông số, Sticky CTA bar, Trust signals.
 4. **Mobile Responsive (`375×812`):** Dùng `emulate` / `resize_page` sang `375x812` (trên tab tạm, nhớ khôi phục hoặc đóng tab tạm) để chụp và kiểm tra cách co giãn layout, sticky bar dưới đáy và touch target (`>=44px`).
 
@@ -85,7 +106,7 @@ Làm ngay trên tab vừa đo (chưa tải lại, chưa chạy lại extract-tok
 2. `take_screenshot` **chỉ viewport** (không `fullPage`), định dạng PNG, lưu `<TMP>/visual-N.png`.
 3. `python3 "<SKILL_DIR>/scripts/contrast_on_image.py" --checks <TMP>/visual-N.json --screenshot <TMP>/visual-N.png --out <TMP>/visual-results.json`
 
-Script báo tỉ lệ tương phản ở bách phân vị 10 (vùng nền tệ nhất quyết định) kèm PASS/FAIL AA. Mục nằm ngoài màn hình (carousel) hoặc luôn bị header/thanh dính che được trả về trong `skipped` và ghi "không đo được" trong tóm tắt. Kết quả gắn với mã lần đo (`runId`): nếu chạy lại extract-tokens.js thì phải làm lại Bước 3b, `build_tokens.py` sẽ bỏ qua kết quả lệch lần đo. Xong thì tải lại trang để hiện lại chữ.
+Script báo tỉ lệ tương phản ở bách phân vị 10 (vùng nền tệ nhất quyết định) kèm PASS/FAIL AA. Mục nằm ngoài màn hình (carousel) hoặc luôn bị header/thanh dính che được trả về trong `skipped` và ghi "không đo được" trong tóm tắt. Kết quả gắn với mã lần đo (`runId`): nếu chạy lại extract-tokens.js thì phải làm lại Bước 3b, `build_tokens.py` sẽ bỏ qua kết quả lệch lần đo. Xong thì tải lại trang để hiện lại chữ (`navigate_page` `type: "reload"` kèm `initScript` khóa ghi nếu còn khảo sát tiếp).
 
 ### Bước 4: Sinh token tự động, rồi viết study
 1. **Sinh `tokens.json`, `tokens.css` và palette/typography của `meta.json` bằng script — không chép tay số liệu:**
@@ -199,4 +220,4 @@ python3 "<SKILL_DIR>/scripts/build_library.py" --library ~/Documents/UI-UX-Libra
 ```
 
 ### Bước 6: Báo cáo cho người dùng
-Trả về link trực tiếp tới `study.md`, `tokens.css`, `DESIGN.md` và `index.html` (kèm kết quả lint DESIGN.md nếu đã chạy), kèm điểm đánh giá (x/10, có thể đạt y/10), tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns) và nói rõ những vai trò màu đã chỉnh tay bằng `--role` (nếu có).
+Trả về link trực tiếp tới `study.md`, `tokens.css`, `DESIGN.md` và `index.html` (kèm kết quả lint DESIGN.md nếu đã chạy), kèm điểm đánh giá (x/10, có thể đạt y/10), tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns) nói rõ những vai trò màu đã chỉnh tay bằng `--role` (nếu có), và với web nội bộ: danh sách thao tác ghi mà khóa ghi đã chặn (hoặc "không có"), xác nhận đã đóng tab khảo sát.

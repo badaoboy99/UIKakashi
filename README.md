@@ -10,6 +10,7 @@ Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker,
 ├── references/
 │   ├── extract-tokens.js           # Đo DOM/CSS: màu (cả oklch/lab), WCAG contrast, spacing, motion, icon, component
 │   ├── visual-check.js             # Ẩn chữ nằm trên ảnh/gradient để chụp nền phía sau
+│   ├── write-guard.js              # Khóa ghi trên tab khảo sát: chặn POST/PUT/DELETE, form submit, tự trả lời "Hủy" cho confirm
 │   ├── mask-sensitive.js           # Che email/SĐT/CCCD/số thẻ/số tiền trên màn hình trước khi chụp (web nội bộ)
 │   └── study-template.md           # Mẫu tài liệu phân tích 10 mục UI/UX & BA
 ├── scripts/
@@ -93,5 +94,6 @@ npx skills add https://github.com/badaoboy99/UIKakashi.git --skill ui-ux-library
   ```text
   /ui-ux-library Trích xuất UI/UX tab "<tên tab>" đang mở trên Chrome/Edge (chế độ chỉ đọc)
   ```
+- **An toàn với hệ thống đang chạy:** skill luôn khảo sát trên một tab riêng có khóa ghi (`write-guard.js` chạy trước code của trang, chặn mọi request ghi dữ liệu và tự trả lời "Hủy" cho hộp xác nhận), kèm danh sách nút/thao tác cấm bấm và giới hạn số trang. Báo cáo cuối liệt kê những thao tác ghi đã bị chặn. Nếu có tài khoản chỉ xem hoặc môi trường UAT, nên dùng chúng khi khảo sát web nội bộ.
 - Mỗi website có thêm `studies/<slug>/DESIGN.md`: design system dạng YAML + markdown, đưa thẳng cho Google Stitch, Claude, Cursor… Kiểm tra theo chuẩn: `npx -y @google/design.md lint DESIGN.md`. Trong gallery, tab **DESIGN.md** có nút **Tải DESIGN.md** (tải file về máy) và Copy.
 - Kết quả mặc định lưu tại `~/Documents/UI-UX-Library/` gồm `index.html` (có nút **Copy Prompt (Antigravity)** và **Copy Prompt (Mọi AI khác)** để tái sử dụng nhanh).
