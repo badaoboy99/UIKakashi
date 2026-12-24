@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import sys
 import re
 from collections import Counter
 from pathlib import Path
@@ -412,6 +413,9 @@ def build(study: Path) -> Path:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles/pipes default to a legacy code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--study-dir", required=True, help="Thư mục studies/<slug>/ đã có tokens.json")
     out = build(Path(ap.parse_args().study_dir).expanduser().resolve())

@@ -72,6 +72,9 @@ def scan(study: Path, ignore: list[str]) -> list[str]:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles/pipes default to a legacy code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("study_dir", help="Thư mục studies/<slug>/")
     ap.add_argument("--ignore", action="append", default=[], help="Chuỗi công khai được phép (lặp lại được)")

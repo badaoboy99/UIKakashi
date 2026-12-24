@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 import re
 import statistics
 from collections import Counter
@@ -463,6 +464,9 @@ def build(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles/pipes default to a legacy code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--study-dir", required=True, help="Thư mục studies/<slug>/ của website")
     ap.add_argument("--measured", required=True, help="JSON của extract-tokens.js (Desktop)")

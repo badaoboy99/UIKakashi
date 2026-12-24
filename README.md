@@ -24,6 +24,37 @@ Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker,
 
 Tất cả script Python chỉ dùng thư viện chuẩn (Python 3.9+), không cần cài thêm gì.
 
+## Yêu cầu trước khi dùng
+
+Skill **không phụ thuộc skill nào khác**, nhưng AI cần điều khiển được trình duyệt để mở web, chụp ảnh và đo giao diện. Thiếu công cụ này, skill sẽ dừng và hướng dẫn cài thay vì đoán số liệu.
+
+| Thành phần | Bắt buộc | Dùng để |
+|---|---|---|
+| `chrome-devtools` MCP + Google Chrome | Có | Mở trang, chạy script đo, chụp ảnh, giả lập mobile 375px |
+| Python 3.9+ | Có | Sinh tokens, DESIGN.md, quét dữ liệu nhạy cảm, dựng gallery |
+| Node.js 20.19+ / 22.12+ | Có nếu cài MCP qua `npx` | Chạy `chrome-devtools-mcp`, kiểm tra DESIGN.md (`npx @google/design.md lint`) |
+| CLI `chrome-devtools` | Chỉ khi đọc tab trên Microsoft Edge | Kết nối tới Edge đang mở |
+
+### Cài `chrome-devtools` MCP
+
+**Claude Code:**
+```bash
+claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest
+```
+
+**Antigravity, Cursor và các AI dùng file cấu hình MCP** (Antigravity: `mcp_config.json`, ví dụ `~/.gemini/config/mcp_config.json`), thêm vào `mcpServers`:
+```json
+{
+  "mcpServers": {
+    "chrome-devtools": { "command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"] }
+  }
+}
+```
+Muốn AI đọc tab đang mở sẵn (web nội bộ đã đăng nhập), thêm `"--autoConnect"` vào `args` (cần Chrome 144+ và bật remote debugging tại `chrome://inspect/#remote-debugging`). Cài xong, mở phiên AI mới để công cụ được nạp.
+
+### Python trên Windows
+Windows thường không có lệnh `python3`. Skill tự thử `python3` → `py -3` → `python`. Nếu chưa có Python: `winget install Python.Python.3.12` (hoặc tải từ python.org, nhớ tick *Add python.exe to PATH*).
+
 ## Cài đặt vào Claude Code
 
 ### Linux / macOS

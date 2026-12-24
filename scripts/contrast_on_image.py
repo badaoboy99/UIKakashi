@@ -120,6 +120,9 @@ def measure_box(rows, bpp, box_px, fg) -> dict:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles/pipes default to a legacy code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--checks", required=True, help="JSON trả về từ visual-check.js")
     ap.add_argument("--screenshot", required=True, help="Ảnh chụp viewport (PNG) ngay sau khi chạy visual-check.js")

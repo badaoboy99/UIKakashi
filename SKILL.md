@@ -30,12 +30,25 @@ Skill này kết hợp **khảo sát thực tế trên trình duyệt** (`chrome
 
 ## Quy trình bắt buộc
 
+### Bước 0: Kiểm tra công cụ (làm trước mọi bước, mỗi phiên một lần)
+1. **Công cụ điều khiển trình duyệt (bắt buộc).** Cần các thao tác: mở trang/tab, chạy JavaScript trên trang (`evaluate_script`, đọc được file qua `sourcePath` hoặc dán nội dung file), chụp ảnh viewport (`take_screenshot`) và giả lập kích thước màn hình (`emulate` / `resize_page`). Thường là `chrome-devtools` MCP; công cụ trình duyệt khác có đủ các thao tác này cũng dùng được.
+   - **Không có công cụ nào như vậy:** DỪNG LẠI, báo người dùng cài rồi mở phiên mới. **Không** đo đoán, không lấy số liệu từ trí nhớ hay từ mã nguồn tải về bằng HTTP. Hướng dẫn cài:
+     - Claude Code: `claude mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest`
+     - Antigravity, Cursor và các AI dùng file cấu hình MCP (với Antigravity là `mcp_config.json`, vd. `~/.gemini/config/mcp_config.json`): thêm vào `mcpServers`:
+       ```json
+       "chrome-devtools": { "command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"] }
+       ```
+     - Cần Node.js 20.19+ (hoặc 22.12+) và Google Chrome. Muốn đọc tab đang mở sẵn (web nội bộ đã đăng nhập) thì thêm `--autoConnect` vào `args`; cách này cần Chrome 144+ và bật remote debugging tại `chrome://inspect/#remote-debugging`.
+2. **Python 3.9 trở lên (bắt buộc).** Chạy `python3 --version`; trên Windows lệnh này thường không có, thử `py -3 --version` rồi `python --version`. Dùng lệnh nào chạy được (và ≥ 3.9) cho **mọi lệnh `python3` trong tài liệu này**, ví dụ trên Windows: `py -3 "<SKILL_DIR>\scripts\build_tokens.py" ...`. Không có Python thì dừng và báo người dùng cài (python.org, hoặc `winget install Python.Python.3.12` trên Windows). Script chỉ dùng thư viện chuẩn, không cần `pip install`.
+   - Nếu `python` mở Microsoft Store hoặc báo "Python was not found" thì máy chưa cài Python thật.
+3. **Node.js** — cần cho `chrome-devtools` MCP khi cài qua `npx`, và để kiểm tra `DESIGN.md` bằng `npx @google/design.md lint`. Nếu công cụ trình duyệt đã chạy mà không có Node.js thì chỉ bỏ bước lint và ghi rõ trong báo cáo.
+
 ### Bước 1: Xác định mục tiêu & nguồn truy cập
 1. Xác định `url` (hoặc tab đang mở trên Chrome/Edge), `slug` (viết thường nối bằng `-`, ví dụ `airbnb-com-vn`), và thư mục thư viện (`--library`, mặc định `~/Documents/UI-UX-Library`). Tên thư mục `studies/<slug>/` phải trùng với `slug` trong `meta.json`.
 2. Chọn cách đọc trang phù hợp (**luôn ở chế độ chỉ đọc**, tuyệt đối không submit/sửa/xóa dữ liệu thật trên web nội bộ):
    - **Tab đang mở trên Chrome:** dùng `chrome-devtools` MCP (`list_pages`, `select_page`, `take_screenshot`, `take_snapshot`, `evaluate_script`, `emulate`).
    - **Tab đang mở trên Microsoft Edge:** dùng CLI `chrome-devtools` (tìm bằng `command -v chrome-devtools`) với `--autoConnect --userDataDir=<thư mục profile Edge>` (Linux thường là `~/.config/microsoft-edge`, Windows `%LOCALAPPDATA%\Microsoft\Edge\User Data`, macOS `~/Library/Application Support/Microsoft Edge`) và `--sessionId=<uuid>` (luôn `stop` sau khi xong). Nếu không có CLI hoặc không kết nối được, hỏi người dùng thay vì đoán đường dẫn.
-   - **Web công khai chưa mở sẵn:** mở tab nền (`new_page` với `background: true` để không làm phiền tab của người dùng) hoặc dùng `browser` subagent, và đóng tab tạm sau khi chụp/đo xong.
+   - **Web công khai chưa mở sẵn:** mở tab nền (`new_page` với `background: true` để không làm phiền tab của người dùng) hoặc dùng công cụ trình duyệt riêng của AI đang chạy (vd. `browser` subagent trên Antigravity) nếu nó có đủ thao tác ở Bước 0, và đóng tab tạm sau khi chụp/đo xong.
 
 ### Bước 2: Khảo sát 4 góc độ thực tế (Không dừng ở 1 màn hình tĩnh)
 **Chuẩn bị trang trước khi chụp/đo:**

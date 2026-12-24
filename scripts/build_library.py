@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import sys
 import os
 import re
 from pathlib import Path
@@ -1551,6 +1552,9 @@ def build(library_dir: Path) -> Path:
 
 
 def main() -> None:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles/pipes default to a legacy code page
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Build UI/UX Study Library index.html")
     parser.add_argument("--library", default=str(DEFAULT_LIBRARY), help="Library root directory")
     args = parser.parse_args()
