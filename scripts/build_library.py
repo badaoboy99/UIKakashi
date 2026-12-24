@@ -1292,6 +1292,18 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     ].join('\n');
   }
 
+  // Download from the embedded text: works offline on file://, where <a download> to a local path is ignored.
+  function downloadText(filename, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function copyWithFeedback(btn, text, defaultLabel) {
     navigator.clipboard?.writeText(text);
     btn.textContent = 'Đã copy vào clipboard!';
@@ -1321,7 +1333,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <button id="sticky-copy-agy" class="btn-cta" type="button">Copy Prompt (Antigravity)</button>
             <button id="sticky-copy-any" class="btn-pill" type="button" style="width:100%;justify-content:center">Copy Prompt (Mọi AI khác)</button>
-            ${activeStudy.designMd ? '<button id="sticky-copy-design" class="btn-pill" type="button" style="width:100%;justify-content:center">Copy DESIGN.md</button>' : ''}
+            ${activeStudy.designMd ? '<button id="sticky-dl-design" class="btn-pill" type="button" style="width:100%;justify-content:center">Tải DESIGN.md</button>' : ''}
             ${activeStudy.tokensCss ? '<button id="sticky-copy-css" class="btn-pill" type="button" style="width:100%;justify-content:center">Copy tokens.css</button>' : ''}
             <hr style="border:none;border-top:1px solid var(--border);margin:2px 0">
             <ul class="sticky-list">${hlHtml || '<li>Chưa có ghi chú nổi bật.</li>'}</ul>
@@ -1342,11 +1354,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById('sticky-copy-any').addEventListener('click', (e) => {
         copyWithFeedback(e.currentTarget, buildPromptStandalone(activeStudy), 'Copy Prompt (Mọi AI khác)');
       });
-      const sDesign = document.getElementById('sticky-copy-design');
+      const sDesign = document.getElementById('sticky-dl-design');
       if (sDesign) {
-        sDesign.addEventListener('click', (e) => {
-          copyWithFeedback(e.currentTarget, activeStudy.designMd || '', 'Copy DESIGN.md');
-        });
+        sDesign.addEventListener('click', () => downloadText('DESIGN.md', activeStudy.designMd || ''));
       }
       const sCopy = document.getElementById('sticky-copy-css');
       if (sCopy) {
@@ -1377,13 +1387,15 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           <p style="margin:0;color:var(--ink-muted);font-size:13px">Design system theo chuẩn mở <strong>DESIGN.md</strong> (Google Labs): front matter YAML chứa token đo thật, phần markdown là quy tắc dùng. Đưa file này cho Stitch, Claude, Cursor… để tái dựng đúng phong cách.</p>
           <div style="display:flex;gap:8px">
             <a class="btn-pill" href="${escapeAttr(href)}" target="_blank" rel="noopener">Mở file</a>
-            <button id="copy-design-btn" class="btn-cta" type="button" style="width:auto;height:38px">Copy DESIGN.md</button>
+            <button id="copy-design-btn" class="btn-pill" type="button">Copy</button>
+            <button id="dl-design-btn" class="btn-cta" type="button" style="width:auto;height:38px">Tải DESIGN.md</button>
           </div>
         </div>
         <pre style="background:var(--surface-muted);padding:12px;border-radius:12px;overflow:auto;max-height:70vh;white-space:pre-wrap">${escapeHtml(md)}</pre>`;
       document.getElementById('copy-design-btn').addEventListener('click', (e) => {
-        copyWithFeedback(e.currentTarget, md, 'Copy DESIGN.md');
+        copyWithFeedback(e.currentTarget, md, 'Copy');
       });
+      document.getElementById('dl-design-btn').addEventListener('click', () => downloadText('DESIGN.md', md));
       return;
     }
     if (activeTab === 'shots') {

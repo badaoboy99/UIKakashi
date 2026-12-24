@@ -93,5 +93,5 @@ npx skills add https://github.com/badaoboy99/UIKakashi.git --skill ui-ux-library
   ```text
   /ui-ux-library Trích xuất UI/UX tab "<tên tab>" đang mở trên Chrome/Edge (chế độ chỉ đọc)
   ```
-- Mỗi website có thêm `studies/<slug>/DESIGN.md`: design system dạng YAML + markdown, đưa thẳng cho Google Stitch, Claude, Cursor… Kiểm tra theo chuẩn: `npx -y @google/design.md lint DESIGN.md`. Trong gallery, tab **DESIGN.md** có nút Copy.
+- Mỗi website có thêm `studies/<slug>/DESIGN.md`: design system dạng YAML + markdown, đưa thẳng cho Google Stitch, Claude, Cursor… Kiểm tra theo chuẩn: `npx -y @google/design.md lint DESIGN.md`. Trong gallery, tab **DESIGN.md** có nút **Tải DESIGN.md** (tải file về máy) và Copy.
 - Kết quả mặc định lưu tại `~/Documents/UI-UX-Library/` gồm `index.html` (có nút **Copy Prompt (Antigravity)** và **Copy Prompt (Mọi AI khác)** để tái sử dụng nhanh).
