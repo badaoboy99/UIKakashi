@@ -128,16 +128,20 @@ def typography(m: dict, mobile: dict | None) -> dict[str, Any]:
     fams = (m.get("typography") or {}).get("fontFamilies") or []
     family = bt.split_font_family(fams[0]["value"])[0] if fams else "sans-serif"
     out: dict[str, Any] = {}
-    seen: set[str] = set()
+    biggest: dict[str, tuple[float, dict]] = {}  # tag -> largest instance (small h2 labels are not the section titles)
     for h in (m.get("typography") or {}).get("headings") or []:
         tag, size = h.get("tag"), bt.PX_RE.findall(str(h.get("fontSize", "")))
-        if tag in HEADING_LEVELS and tag not in seen and size:
-            seen.add(tag)
-            out[HEADING_LEVELS[tag]] = type_level(family, float(size[0]), h.get("fontWeight"), h.get("lineHeight"))
+        if tag in HEADING_LEVELS and size and float(size[0]) > biggest.get(tag, (0.0, {}))[0]:
+            biggest[tag] = (float(size[0]), h)
+    for tag, (size, h) in sorted(biggest.items()):
+        out[HEADING_LEVELS[tag]] = type_level(family, size, h.get("fontWeight"), h.get("lineHeight"))
     smp = samples(m)
     if smp:
         body = max(smp, key=lambda s: s[3])
         out["body-md"] = type_level(family, body[0], body[2], body[1])
+        for tag, (size, _) in biggest.items():  # a "heading" no larger than body text is styled as body
+            if size <= body[0]:
+                out.pop(HEADING_LEVELS[tag], None)
         by_size: Counter = Counter()
         for s in smp:
             by_size[s[0]] += s[3]

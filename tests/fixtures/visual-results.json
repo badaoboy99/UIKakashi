@@ -1,0 +1,25 @@
+{
+  "runId": "2026-12-24T07:18:31.752Z",
+  "results": [
+    {
+      "p10": 11.82,
+      "median": 14.21,
+      "min": 11.14,
+      "pixels": 77056,
+      "index": 0,
+      "large": true,
+      "required": 3.0,
+      "verdict": "PASS AA"
+    },
+    {
+      "p10": 9.43,
+      "median": 11.33,
+      "min": 8.9,
+      "pixels": 37152,
+      "index": 1,
+      "large": false,
+      "required": 4.5,
+      "verdict": "PASS AA"
+    }
+  ]
+}

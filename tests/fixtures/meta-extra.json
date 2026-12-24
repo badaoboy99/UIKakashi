@@ -1,0 +1,29 @@
+{
+  "title": "Fixture Shop",
+  "url": "http://127.0.0.1/fixture.html",
+  "domain": "127.0.0.1",
+  "category": "E-commerce",
+  "tags": ["Fixture"],
+  "capturedAt": "2026-12-24",
+  "score": "8/10",
+  "summary": "Trang mẫu cố định dùng cho bộ test.",
+  "screenshots": [],
+  "evaluation": {
+    "criteria": [
+      { "name": "Phân cấp thị giác & IA", "score": 2, "max": 2, "note": "Hero + CTA xanh duy nhất." },
+      { "name": "Popup/Picker & Business Rules", "score": 1, "max": 2, "note": "Không có picker." },
+      { "name": "Tính nhất quán token", "score": 2, "max": 2, "note": "Khoảng cách 8/16/24." },
+      { "name": "Accessibility", "score": 1.5, "max": 2, "note": "#B0B0B0 trên #F9FAFB = 2.08:1." },
+      { "name": "Mobile 375px", "score": 2, "max": 2, "note": "Lưới 1 cột." }
+    ],
+    "strengths": ["CTA #2563EB duy nhất trên màn hình đầu."],
+    "weaknesses": ["Chữ \"Hết hàng\" #B0B0B0 trên #F9FAFB chỉ đạt 2.08:1."],
+    "improvements": [
+      { "action": "Đổi chữ \"Hết hàng\" sang #6B7280 (4.63:1).", "criterion": "Accessibility", "gain": 0.5, "priority": "Cao" },
+      { "action": "Thêm bộ lọc có microcopy giải thích.", "criterion": "Popup/Picker & Business Rules", "gain": 1, "priority": "Thấp" }
+    ]
+  },
+  "designNotes": {
+    "overview": "Cửa hàng mẫu, sáng và thoáng, một màu nhấn xanh."
+  }
+}

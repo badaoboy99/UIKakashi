@@ -7,7 +7,8 @@
  *   - window.confirm() answers "Hủy" (false), window.prompt() answers null
  * Reading keeps working: page loads, GET APIs, GET search forms, images, scripts.
  *
- * Install it BEFORE the page's own code runs, on every navigation of the survey tab:
+ * Install it BEFORE the page's own code runs, on every navigation of the survey tab. new_page has no
+ * initScript, so open the tab on about:blank first, then:
  *   navigate_page { url, initScript: "(" + <content of this file> + ")();" }
  * Running it later with evaluate_script also works, but code that kept its own reference to fetch
  * earlier is not covered. Running it again returns the status (what was blocked) without reinstalling.

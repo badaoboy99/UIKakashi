@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fixture Shop</title>
+<style>
+  :root { font-family: Arial, Helvetica, sans-serif; }
+  body { margin: 0; background: #ffffff; color: #1f2937; font-size: 16px; line-height: 1.5; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 16px 32px; border-bottom: 1px solid #e5e7eb; }
+  header nav a { color: #1f2937; margin-left: 24px; text-decoration: none; font-size: 14px; }
+  .hero { padding: 96px 32px; background: linear-gradient(135deg, #0f172a, #334155); color: #ffffff; }
+  .hero h1 { font-size: 48px; line-height: 56px; margin: 0 0 16px; font-weight: 700; }
+  .hero p { font-size: 18px; margin: 0 0 24px; color: #e2e8f0; }
+  .btn { display: inline-block; background: #2563eb; color: #ffffff; padding: 12px 24px; border-radius: 8px; border: 0; font-size: 16px; font-weight: 600; transition: background-color 200ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .btn:hover { background: #1d4ed8; }
+  main { padding: 48px 32px; }
+  h2 { font-size: 32px; line-height: 40px; margin: 0 0 24px; }
+  h3 { font-size: 20px; line-height: 28px; margin: 0 0 8px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .card { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .card p { color: #6b7280; font-size: 14px; margin: 0 0 16px; }
+  .faint { color: #b0b0b0; font-size: 14px; }
+  .pill { border-radius: 9999px; background: #e5e7eb; padding: 4px 12px; font-size: 12px; color: #1f2937; }
+  input { border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 12px; font-size: 16px; }
+  footer { padding: 32px; border-top: 1px solid #e5e7eb; color: #6b7280; font-size: 14px; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .hero { padding: 48px 16px; } .hero h1 { font-size: 32px; line-height: 40px; } main { padding: 24px 16px; } }
+</style></head>
+<body>
+<header><strong>Fixture Shop</strong><nav><a href="#">Sản phẩm</a><a href="#">Giới thiệu</a><a href="#">Liên hệ</a></nav></header>
+<section class="hero"><h1>Mua sắm nhanh, giao trong ngày</h1><p>Hơn 10.000 sản phẩm chính hãng, đổi trả trong 30 ngày.</p><button class="btn">Mua ngay</button></section>
+<main>
+  <h2>Sản phẩm nổi bật</h2>
+  <p><input placeholder="Tìm sản phẩm"></p>
+  <div class="grid">
+    <div class="card"><h3>Tai nghe</h3><p>Chống ồn chủ động, pin 30 giờ.</p><span class="pill">Mới</span></div>
+    <div class="card"><h3>Bàn phím</h3><p>Switch cơ, đèn nền tùy chỉnh.</p><span class="pill">Bán chạy</span></div>
+    <div class="card"><h3>Chuột</h3><p>Không dây, cảm biến 26.000 DPI.</p><span class="faint">Hết hàng</span></div>
+  </div>
+</main>
+<footer>© Fixture Shop — trang mẫu dùng cho bộ test.</footer>
+</body></html>

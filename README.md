@@ -12,6 +12,9 @@ Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker,
 │   ├── visual-check.js             # Ẩn chữ nằm trên ảnh/gradient để chụp nền phía sau
 │   ├── write-guard.js              # Khóa ghi trên tab khảo sát: chặn POST/PUT/DELETE, form submit, tự trả lời "Hủy" cho confirm
 │   ├── mask-sensitive.js           # Che email/SĐT/CCCD/số thẻ/số tiền trên màn hình trước khi chụp (web nội bộ)
+│   ├── survey-safety.md            # Quy tắc an toàn khi khảo sát hệ thống đang chạy (mở tab có khóa ghi, được/không được bấm)
+│   ├── meta-and-evaluation.md      # Ví dụ meta.json, thang chấm đánh giá UI/UX, designNotes cho DESIGN.md
+│   ├── setup.md                    # Hướng dẫn cài công cụ còn thiếu (chrome-devtools MCP, Python, Node.js)
 │   └── study-template.md           # Mẫu tài liệu phân tích 10 mục UI/UX & BA
 ├── scripts/
 │   ├── build_tokens.py             # Sinh tokens.json (DTCG) + tokens.css + palette trong meta.json từ số đo
@@ -19,11 +22,28 @@ Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker,
 │   ├── contrast_on_image.py        # Đo tương phản chữ trên ảnh từ ảnh chụp PNG
 │   ├── check_sensitive.py          # Quét study tìm dữ liệu cá nhân/bí mật trước khi lưu
 │   └── build_library.py            # Sinh gallery index.html offline
-└── evals/
-    └── trigger-evals.json          # 22 câu lệnh kiểm tra skill có được gọi đúng lúc (định dạng skill-creator)
+├── evals/
+│   └── trigger-evals.json          # 22 câu lệnh kiểm tra skill có được gọi đúng lúc (định dạng skill-creator)
+└── tests/
+    ├── test_skill.py               # Bộ test hồi quy cho mọi script và khóa ghi
+    ├── write_guard_harness.js      # Chạy write-guard.js trên trình duyệt giả lập (Node.js)
+    └── fixtures/                   # Số đo thật của một trang mẫu (desktop + mobile + chữ trên gradient)
 ```
 
 Tất cả script Python chỉ dùng thư viện chuẩn (Python 3.9+), không cần cài thêm gì.
+
+## Chạy test
+
+```bash
+python3 tests/test_skill.py        # Windows: py -3 tests\test_skill.py
+```
+Không cần mạng hay trình duyệt. Test khóa ghi cần Node.js; máy không có Node.js thì test đó được bỏ qua.
+
+Kiểm tra skill có được gọi đúng lúc (`evals/trigger-evals.json`, dùng `run_eval.py` của skill-creator, cần CLI `claude`). Chạy **tuần tự** (`--num-workers 1`): chạy song song thì các bản skill tạm của từng luồng trùng mô tả và model có thể gọi nhầm bản của luồng khác, làm điểm thấp giả.
+```bash
+python3 -m scripts.run_eval --eval-set <SKILL_DIR>/evals/trigger-evals.json --skill-path <SKILL_DIR> --runs-per-query 3 --num-workers 1
+```
+Kết quả gần nhất (2026-12-24, Claude Code 2.1.357): 22/22 câu đạt, 66/66 lượt đúng (11 câu cần gọi skill đều gọi 3/3, 11 câu không liên quan đều 0/3).
 
 ## Yêu cầu trước khi dùng
 

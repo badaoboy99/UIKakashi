@@ -137,7 +137,13 @@ def pick_roles(m: dict, sampled: int | str) -> dict[str, dict]:
     def put(name: str, color: dict, source: str) -> None:
         roles[name] = {**color, "source": source}
 
-    if text_bgs:
+    body_bg = parse_color(((m.get("keyElements") or {}).get("body") or {}).get("backgroundColor"))
+    # The page's own background wins over a card color that only holds slightly more text.
+    page = next((t for t in text_bgs if body_bg and body_bg["alpha"] >= 0.99 and t[0]["hex"] == body_bg["hex"]), None)
+    if page and text_bgs and page[1] * 2 >= text_bgs[0][1]:
+        c, n, r = page
+        put("bg", c, f"nền của <body>, textBackgrounds #{r} (nền sau {n} đoạn chữ)")
+    elif text_bgs:
         c, n, r = text_bgs[0]
         put("bg", c, f"textBackgrounds #{r} (nền sau {n} đoạn chữ)")
     elif bgs:
@@ -150,7 +156,7 @@ def pick_roles(m: dict, sampled: int | str) -> dict[str, dict]:
         if on_accent:
             put("on-accent", on_accent, "màu chữ/icon hiển thị trên primaryButton")
     used = {v["hex"] for v in roles.values()}
-    for c, n, r in text_bgs[1:]:  # second most common background behind text = cards/panels
+    for c, n, r in text_bgs:  # most common background behind text other than bg = cards/panels
         if c["hex"] not in used:
             put("surface", c, f"textBackgrounds #{r} (nền sau {n} đoạn chữ)")
             break
