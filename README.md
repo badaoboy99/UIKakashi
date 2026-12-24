@@ -1,6 +1,6 @@
 # UIKakashi (`ui-ux-library`)
 
-Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker, Responsive Mobile (375px), Design Tokens (W3C DTCG + `tokens.css`), Contrast Audit (WCAG AA) và Component Specs** từ bất kỳ website nào (công khai hoặc web nội bộ trên Chrome/Edge), lưu thành thư viện cá nhân và tự động dựng trang gallery `index.html` offline.
+Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker, Responsive Mobile (375px), Design Tokens (W3C DTCG + `tokens.css` + **`DESIGN.md`** theo chuẩn mở của Google Labs), Contrast Audit (WCAG AA) và Component Specs** từ bất kỳ website nào (công khai hoặc web nội bộ trên Chrome/Edge), lưu thành thư viện cá nhân và tự động dựng trang gallery `index.html` offline.
 
 ## Cấu trúc Skill
 
@@ -14,11 +14,12 @@ Agent Skill giúp trích xuất **UI/UX, Business Rules trên các popup/picker,
 │   └── study-template.md           # Mẫu tài liệu phân tích 10 mục UI/UX & BA
 ├── scripts/
 │   ├── build_tokens.py             # Sinh tokens.json (DTCG) + tokens.css + palette trong meta.json từ số đo
+│   ├── build_design_md.py          # Sinh DESIGN.md (chuẩn google-labs-code/design.md) từ tokens.json + meta.json
 │   ├── contrast_on_image.py        # Đo tương phản chữ trên ảnh từ ảnh chụp PNG
 │   ├── check_sensitive.py          # Quét study tìm dữ liệu cá nhân/bí mật trước khi lưu
 │   └── build_library.py            # Sinh gallery index.html offline
 └── evals/
-    └── trigger-evals.json          # 20 câu lệnh kiểm tra skill có được gọi đúng lúc (định dạng skill-creator)
+    └── trigger-evals.json          # 22 câu lệnh kiểm tra skill có được gọi đúng lúc (định dạng skill-creator)
 ```
 
 Tất cả script Python chỉ dùng thư viện chuẩn (Python 3.9+), không cần cài thêm gì.
@@ -61,4 +62,5 @@ npx skills add https://github.com/badaoboy99/UIKakashi.git --skill ui-ux-library
   ```text
   /ui-ux-library Trích xuất UI/UX tab "<tên tab>" đang mở trên Chrome/Edge (chế độ chỉ đọc)
   ```
+- Mỗi website có thêm `studies/<slug>/DESIGN.md`: design system dạng YAML + markdown, đưa thẳng cho Google Stitch, Claude, Cursor… Kiểm tra theo chuẩn: `npx -y @google/design.md lint DESIGN.md`. Trong gallery, tab **DESIGN.md** có nút Copy.
 - Kết quả mặc định lưu tại `~/Documents/UI-UX-Library/` gồm `index.html` (có nút **Copy Prompt (Antigravity)** và **Copy Prompt (Mọi AI khác)** để tái sử dụng nhanh).

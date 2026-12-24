@@ -9,7 +9,7 @@
   {"query": "Kiểm tra độ tương phản WCAG thực tế của trang tiki.vn và lưu kết quả vào thư viện mẫu UI", "should_trigger": true},
   {"query": "Mình thích giao diện của notion.so, lấy giúp bộ CSS variables của nó để mình làm theo", "should_trigger": true},
   {"query": "So sánh cách MoMo và ZaloPay làm màn hình thanh toán trên mobile, lưu cả hai vào thư viện", "should_trigger": true},
-
+  {"query": "Xuất file DESIGN.md design system của trang linear.app để mình đưa cho Stitch/Cursor dựng giao diện giống vậy", "should_trigger": true},
   {"query": "Thiết kế cho tôi một landing page mới cho sản phẩm bảo hiểm, phong cách tối giản", "should_trigger": false},
   {"query": "Viết SRS cho tính năng phê duyệt hợp đồng dựa trên màn hình CMS hiện tại", "should_trigger": false},
   {"query": "Chụp màn hình trang google.com rồi gửi cho tôi", "should_trigger": false},
@@ -19,5 +19,6 @@
   {"query": "Audit accessibility cho code HTML trong repo này và sửa các lỗi contrast", "should_trigger": false},
   {"query": "Làm prototype HTML màn hình đăng nhập theo mockup Figma này", "should_trigger": false},
   {"query": "Trên tab CMS đang mở, bấm nút Duyệt cho hợp đồng HD-0012 giúp tôi", "should_trigger": false},
-  {"query": "Làm trang hướng dẫn sử dụng có ảnh chụp đánh số cho web app nội bộ của tôi", "should_trigger": false}
+  {"query": "Làm trang hướng dẫn sử dụng có ảnh chụp đánh số cho web app nội bộ của tôi", "should_trigger": false},
+  {"query": "Viết giúp mình file DESIGN.md cho app quản lý chi tiêu mới, tự chọn màu và font từ đầu", "should_trigger": false}
 ]

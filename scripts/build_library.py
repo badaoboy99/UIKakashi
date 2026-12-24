@@ -290,6 +290,8 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
 
         tokens_css_path = entry / "tokens.css"
         tokens_css = tokens_css_path.read_text(encoding="utf-8") if tokens_css_path.exists() else ""
+        design_md_path = entry / "DESIGN.md"
+        design_md = design_md_path.read_text(encoding="utf-8") if design_md_path.exists() else ""
 
         pages_dir = entry / "pages"
         pages: list[dict[str, str]] = []
@@ -338,6 +340,7 @@ def load_studies(library_dir: Path) -> list[dict[str, Any]]:
             "pages": pages,
             "tokens": tokens,
             "tokensCss": tokens_css,
+            "designMd": design_md,
         })
 
     records.sort(key=lambda r: (r.get("capturedAt", ""), r.get("title", "")), reverse=True)
@@ -1044,6 +1047,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <button class="tab-btn active" data-tab="study" type="button">Phân tích UI/UX &amp; BA</button>
         <button class="tab-btn" data-tab="evaluation" type="button">Đánh giá UI/UX</button>
         <button class="tab-btn" data-tab="tokens" type="button">Design Tokens &amp; CSS</button>
+        <button class="tab-btn" data-tab="designmd" type="button">DESIGN.md</button>
         <button class="tab-btn" data-tab="shots" type="button">Thư viện ảnh (Bento)</button>
       </div>
       <div id="m-score" style="font-size:13px;font-weight:600;color:var(--ink);"></div>
@@ -1255,6 +1259,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     return [
       `Thiết kế và triển khai giao diện [MÔ TẢ MÀN HÌNH / TÍNH NĂNG CỦA TÔI] dựa theo chuẩn UI/UX của "${study.title}" trong thư viện cá nhân:`,
       `- Đọc hướng dẫn phân tích chi tiết tại: ${baseDir}/study.md`,
+      ...(study.designMd ? [`- Design system chuẩn DESIGN.md (token + quy tắc): ${baseDir}/DESIGN.md`] : []),
       `- Áp dụng bộ Design Tokens tại: ${baseDir}/tokens.css (và ${baseDir}/tokens.json)`,
       `- Tham chiếu ảnh mẫu trực quan trong: ${baseDir}/screenshots/`,
       `- Phong cách & mật độ: ${study.style || 'theo study'} · ${study.density || 'Standard'} · Mode ${study.mode || 'Operate'}`,
@@ -1276,7 +1281,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       `## Nguyên tắc UX/UI cốt lõi cần giữ`,
       highlights || '- Giữ bố cục tối giản, phân cấp rõ ràng và minh bạch trạng thái.',
       ``,
-      css ? `## Design Tokens (CSS Variables)\n\x60\x60\x60css\n${css}\n\x60\x60\x60` : `## Palette\n${(study.palette || []).join(', ')}`,
+      study.designMd
+        ? `## Design system (DESIGN.md)\n\x60\x60\x60markdown\n${study.designMd.trim()}\n\x60\x60\x60`
+        : (css ? `## Design Tokens (CSS Variables)\n\x60\x60\x60css\n${css}\n\x60\x60\x60` : `## Palette\n${(study.palette || []).join(', ')}`),
       ``,
       `## Yêu cầu chất lượng`,
       `- Đảm bảo tương phản chữ thường >= 4.5:1, hỗ trợ điều hướng bàn phím & aria-label cho nút icon.`,
@@ -1313,6 +1320,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             </div>
             <button id="sticky-copy-agy" class="btn-cta" type="button">Copy Prompt (Antigravity)</button>
             <button id="sticky-copy-any" class="btn-pill" type="button" style="width:100%;justify-content:center">Copy Prompt (Mọi AI khác)</button>
+            ${activeStudy.designMd ? '<button id="sticky-copy-design" class="btn-pill" type="button" style="width:100%;justify-content:center">Copy DESIGN.md</button>' : ''}
             ${activeStudy.tokensCss ? '<button id="sticky-copy-css" class="btn-pill" type="button" style="width:100%;justify-content:center">Copy tokens.css</button>' : ''}
             <hr style="border:none;border-top:1px solid var(--border);margin:2px 0">
             <ul class="sticky-list">${hlHtml || '<li>Chưa có ghi chú nổi bật.</li>'}</ul>
@@ -1333,6 +1341,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       document.getElementById('sticky-copy-any').addEventListener('click', (e) => {
         copyWithFeedback(e.currentTarget, buildPromptStandalone(activeStudy), 'Copy Prompt (Mọi AI khác)');
       });
+      const sDesign = document.getElementById('sticky-copy-design');
+      if (sDesign) {
+        sDesign.addEventListener('click', (e) => {
+          copyWithFeedback(e.currentTarget, activeStudy.designMd || '', 'Copy DESIGN.md');
+        });
+      }
       const sCopy = document.getElementById('sticky-copy-css');
       if (sCopy) {
         sCopy.addEventListener('click', (e) => {
@@ -1348,6 +1362,27 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     }
     if (activeTab === 'evaluation') {
       mBody.innerHTML = renderEvaluation(activeStudy.evaluation);
+      return;
+    }
+    if (activeTab === 'designmd') {
+      const md = activeStudy.designMd || '';
+      if (!md) {
+        mBody.innerHTML = '<div class="empty-state">Study này chưa có DESIGN.md. Chạy <code>scripts/build_design_md.py --study-dir studies/' + escapeHtml(activeStudy.dir || activeStudy.slug) + '</code> (cần tokens.json do build_tokens.py sinh ra) rồi build lại thư viện.</div>';
+        return;
+      }
+      const href = `studies/${encodeURIComponent(activeStudy.dir || activeStudy.slug)}/DESIGN.md`;
+      mBody.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+          <p style="margin:0;color:var(--ink-muted);font-size:13px">Design system theo chuẩn mở <strong>DESIGN.md</strong> (Google Labs): front matter YAML chứa token đo thật, phần markdown là quy tắc dùng. Đưa file này cho Stitch, Claude, Cursor… để tái dựng đúng phong cách.</p>
+          <div style="display:flex;gap:8px">
+            <a class="btn-pill" href="${escapeAttr(href)}" target="_blank" rel="noopener">Mở file</a>
+            <button id="copy-design-btn" class="btn-cta" type="button" style="width:auto;height:38px">Copy DESIGN.md</button>
+          </div>
+        </div>
+        <pre style="background:var(--surface-muted);padding:12px;border-radius:12px;overflow:auto;max-height:70vh;white-space:pre-wrap">${escapeHtml(md)}</pre>`;
+      document.getElementById('copy-design-btn').addEventListener('click', (e) => {
+        copyWithFeedback(e.currentTarget, md, 'Copy DESIGN.md');
+      });
       return;
     }
     if (activeTab === 'shots') {

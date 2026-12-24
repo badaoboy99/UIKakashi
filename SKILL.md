@@ -2,12 +2,12 @@
 name: ui-ux-library
 description: >-
   Trích xuất UI/UX toàn diện (Layout, Popups/Pickers, Responsive 375px, Design Tokens chuẩn
-  W3C DTCG + CSS Variables, Contrast Audit, Motion, Component Specs, Anti-Patterns & BA Flow)
+  W3C DTCG + CSS Variables + DESIGN.md, Contrast Audit, Motion, Component Specs, Anti-Patterns & BA Flow)
   từ một website bất kỳ (công khai hoặc nội bộ trên Chrome/Edge), lưu vào thư viện cá nhân
   (`~/Documents/UI-UX-Library`) với cấu trúc Master + pages/ overrides và tự động
   cập nhật trang gallery index.html tĩnh.
   Kích hoạt khi người dùng muốn: học hỏi UI/UX từ một web, trích xuất design system/tokens
-  của trang web, phân tích UX/BA một website mẫu, hoặc lưu trang web vào thư viện UI/UX.
+  của trang web, xuất DESIGN.md của một website, phân tích UX/BA một website mẫu, hoặc lưu trang web vào thư viện UI/UX.
   Skill này đo và ghi lại từ một website CÓ SẴN; không dùng để tự thiết kế giao diện mới từ đầu.
 ---
 
@@ -23,6 +23,7 @@ Skill này kết hợp **khảo sát thực tế trên trình duyệt** (`chrome
   - `pages/*.md` — *(Tùy chọn, mô hình Master + Page Overrides)* Phân tích riêng từng màn hình con sâu hơn nếu cần (vd: `pages/search-filters.md`, `pages/checkout.md`)
   - `tokens.json` — Số đo thật từ DOM + tầng **W3C DTCG semantic tokens** (`$value`, `$type`), sinh bởi `scripts/build_tokens.py`
   - `tokens.css` — Biến CSS `:root` (`--color-*`, `--font-*`, `--space-*`, `--radius-*`, `--shadow-*`, `--duration-*`, `--ease-*`), sinh bởi `scripts/build_tokens.py`
+  - `DESIGN.md` — Design system theo chuẩn mở [DESIGN.md](https://github.com/google-labs-code/design.md) (Google Labs): front matter YAML (`colors`, `typography`, `rounded`, `spacing`, `motion`, `components`) + quy tắc dùng bằng markdown, sinh bởi `scripts/build_design_md.py`. Đưa thẳng cho Stitch, Claude, Cursor… để dựng giao diện cùng phong cách
   - `screenshots/` — Ảnh chụp đa trạng thái: Desktop, Popups/Pickers, Bộ lọc/Chi tiết, và Mobile (`375px`)
 
 ---
@@ -154,11 +155,30 @@ Script báo tỉ lệ tương phản ở bách phân vị 10 (vùng nền tệ n
 | Accessibility | `contrastFailures` rỗng, có focus ring, nút icon có nhãn | 1–3 lỗi nhỏ | Lỗi tương phản ở nội dung chính |
 | Mobile 375px | Không tràn ngang, touch target ≥44px | Lỗi nhỏ | Vỡ layout |
 
+**Cuối Bước 4 — sinh `DESIGN.md` (chuẩn DESIGN.md của Google Labs) bằng script, sau khi `meta.json` đã có `evaluation`:**
+```bash
+python3 "<SKILL_DIR>/scripts/build_design_md.py" --study-dir ~/Documents/UI-UX-Library/studies/<slug>
+```
+- Front matter lấy từ `tokens.json` (đã áp `--role`): `accent`→`primary`, `on-accent`→`on-primary`, `bg`→`background`, `surface`→`surface`, `text`→`on-surface`, `muted`→`on-surface-variant`, `border`→`outline`. Màu `extra-*` chưa rõ vai trò không thành token, chỉ được liệt kê trong phần chữ. Component (`page`, `card`, `text-secondary`, `divider`, `button-primary`) tham chiếu token bằng `{colors.primary}`… để linter kiểm được tương phản.
+- Phần chữ theo đúng thứ tự mục của chuẩn (Overview → Colors → Typography → Layout → Elevation & Depth → Shapes → Motion → Voice & Content Strategy → Components → Do's and Don'ts). Nên viết thêm `designNotes` trong `meta.json` để phần chữ có diễn giải thật, mọi trường đều tùy chọn:
+  ```json
+  "designNotes": {
+    "overview": "Cảm giác thương hiệu, đối tượng, độ dày đặc…",
+    "colors": "…", "typography": "…", "layout": "…", "elevation": "…", "shapes": "…", "motion": "…", "components": "…",
+    "voice": ["Giọng văn: …", "Nhãn nút: động từ + kết quả, vd. \"Đặt ngay\""],
+    "dos": ["Chỉ dùng primary cho một hành động chính mỗi màn hình"],
+    "donts": ["Không dùng chữ on-surface-variant dưới 14px"]
+  }
+  ```
+  Không có `dos`/`donts` thì script lấy từ `evaluation` (điểm mạnh → Do, cải thiện → Do, điểm yếu → Don't). Không có `voice` thì bỏ mục Voice, không tự bịa.
+- Không sửa tay `DESIGN.md`: đổi `--role` hoặc `meta.json` rồi chạy lại script.
+- Có Node.js thì kiểm tra theo chuẩn: `npx -y @google/design.md lint ~/Documents/UI-UX-Library/studies/<slug>/DESIGN.md`. Phải 0 lỗi; cảnh báo `orphaned-tokens` với màu tự thêm bằng `--role` thì chấp nhận được.
+
 ### Bước 4b: Kiểm tra dữ liệu nhạy cảm (bắt buộc, kể cả web công khai)
 ```bash
 python3 "<SKILL_DIR>/scripts/check_sensitive.py" ~/Documents/UI-UX-Library/studies/<slug>
 ```
-Script quét `study.md`, `pages/*.md`, `meta.json`, `tokens.json`, `tokens.css` tìm email, SĐT, CMND/CCCD, số thẻ, JWT, URL chứa token/phiên. Báo lỗi (exit 1) thì che/xóa rồi chạy lại. Thông tin đúng là công khai (hotline in trên web công khai) thì thêm `--ignore "<chuỗi>"`. Ảnh chụp không quét được: tự kiểm tra bằng mắt.
+Script quét `study.md`, `pages/*.md`, `meta.json`, `tokens.json`, `tokens.css`, `DESIGN.md` tìm email, SĐT, CMND/CCCD, số thẻ, JWT, URL chứa token/phiên. Báo lỗi (exit 1) thì che/xóa ở nguồn (`meta.json`, `study.md`…), chạy lại `build_design_md.py` rồi kiểm tra lại. Thông tin đúng là công khai (hotline in trên web công khai) thì thêm `--ignore "<chuỗi>"`. Ảnh chụp không quét được: tự kiểm tra bằng mắt.
 
 ### Bước 5: Cập nhật trang Gallery `index.html`
 ```bash
@@ -166,4 +186,4 @@ python3 "<SKILL_DIR>/scripts/build_library.py" --library ~/Documents/UI-UX-Libra
 ```
 
 ### Bước 6: Báo cáo cho người dùng
-Trả về link trực tiếp tới `study.md`, `tokens.css`, và `index.html`, kèm điểm đánh giá (x/10, có thể đạt y/10), tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns) và nói rõ những vai trò màu đã chỉnh tay bằng `--role` (nếu có).
+Trả về link trực tiếp tới `study.md`, `tokens.css`, `DESIGN.md` và `index.html` (kèm kết quả lint DESIGN.md nếu đã chạy), kèm điểm đánh giá (x/10, có thể đạt y/10), tóm tắt những phát hiện quan trọng nhất (Layout, Popups/Pickers, Design Tokens, Mobile, Anti-Patterns) và nói rõ những vai trò màu đã chỉnh tay bằng `--role` (nếu có).

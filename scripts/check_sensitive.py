@@ -3,7 +3,7 @@
 
     python3 check_sensitive.py ~/Documents/UI-UX-Library/studies/<slug> [--ignore "1900 1234"]
 
-Checks study.md, pages/*.md, meta.json, tokens.json, tokens.css for: emails, VN phone numbers,
+Checks study.md, pages/*.md, meta.json, tokens.json, tokens.css, DESIGN.md for: emails, VN phone numbers,
 CMND/CCCD numbers, card numbers (Luhn-checked), JWTs, and URLs carrying session/token parameters.
 Exit code 1 when something is found. Screenshots cannot be scanned (no OCR): check them by eye.
 Use --ignore for values that are genuinely public (a company hotline shown on a public site).
@@ -29,7 +29,7 @@ PATTERNS = [
     )),
 ]
 SAFE_EMAIL_DOMAINS = ("example.com", "example.org", "example.net")
-FILES = ["study.md", "meta.json", "tokens.json", "tokens.css"]
+FILES = ["study.md", "meta.json", "tokens.json", "tokens.css", "DESIGN.md"]
 
 
 def luhn(digits: str) -> bool:
